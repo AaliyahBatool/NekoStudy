@@ -24,6 +24,7 @@ model User {
   roomMemberships RoomMember[]
   studySessions   StudySession[]
   notes           Note[]
+  authSessions    AuthSession[]
 
   @@map("users")
 }
@@ -190,4 +191,30 @@ model Note {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notes")
+}
+
+// --------------------------------------------------
+// AUTHENTICATION SESSIONS
+// --------------------------------------------------
+
+model AuthSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  familyId     String    @default(uuid()) @map("family_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  replacedById String?   @unique @map("replaced_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(6)
+  userAgent    String?   @map("user_agent")
+  ipAddress    String?   @map("ip_address")
+
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy AuthSession? @relation("SessionRotation", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces   AuthSession? @relation("SessionRotation")
+
+  @@index([userId, familyId])
+  @@index([expiresAt])
+  @@map("auth_sessions")
 }
