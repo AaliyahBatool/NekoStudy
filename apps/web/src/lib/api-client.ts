@@ -14,6 +14,31 @@ export interface ApiHealth {
   redis?: string;
 }
 
+export interface User {
+  id: string;
+  email: string;
+  displayName: string;
+  timezone: string;
+  createdAt: string;
+}
+
+export interface Session {
+  user: User;
+  ownedRoomCount: number;
+}
+
+export interface SignupInput {
+  email: string;
+  password: string;
+  displayName: string;
+  timezone: string;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -29,16 +54,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-async function request<T>(path: string): Promise<T> {
+async function request<T>(
+  path: string,
+  options: {
+    method?: 'GET' | 'POST';
+    body?: unknown;
+    csrf?: boolean;
+  } = {},
+): Promise<T> {
+  const method = options.method ?? 'GET';
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  };
+
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  if (options.csrf) {
+    headers['x-csrf-protection'] = '1';
+  }
+
   let response: Response;
 
   try {
     response = await fetch(path, {
-      method: 'GET',
+      method,
       credentials: 'include',
-      headers: {
-        Accept: 'application/json',
-      },
+      headers,
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
     });
   } catch {
     throw new ApiError(copy.errors.network, 0, 'NETWORK_ERROR');
@@ -66,4 +110,66 @@ export function getScenes(): Promise<Scene[]> {
 
 export function getHealth(): Promise<ApiHealth> {
   return request<ApiHealth>('/api/v1/health');
+}
+
+export async function getSession(): Promise<Session> {
+  return request<Session>('/api/v1/me');
+}
+
+export async function refreshSession(): Promise<void> {
+  await request<void>('/api/v1/auth/refresh', {
+    method: 'POST',
+    csrf: true,
+  });
+}
+
+export async function restoreSession(): Promise<Session | null> {
+  try {
+    return await getSession();
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) {
+      throw error;
+    }
+  }
+
+  try {
+    await refreshSession();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return null;
+    }
+
+    throw error;
+  }
+
+  try {
+    return await getSession();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+export function login(input: LoginInput): Promise<{ user: User }> {
+  return request<{ user: User }>('/api/v1/auth/login', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function signup(input: SignupInput): Promise<{ user: User }> {
+  return request<{ user: User }>('/api/v1/auth/signup', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export async function logout(): Promise<void> {
+  await request<void>('/api/v1/auth/logout', {
+    method: 'POST',
+    csrf: true,
+  });
 }

@@ -144,4 +144,30 @@ describe('auth session lifecycle', () => {
   it('does not fail when logging out with an unknown token', async () => {
     await expect(revokeAuthSession('unknown-refresh-token')).resolves.toBeUndefined();
   });
+
+  it('revokes the entire family when an old token is reused during descendant rotation', async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const initial = await createAuthSession(userId);
+      const current = await rotateRefreshToken(initial.refreshToken);
+
+      const originalSession = await prisma.authSession.findUniqueOrThrow({
+        where: { tokenHash: hashRefreshToken(initial.refreshToken) },
+      });
+
+      const results = await Promise.allSettled([
+        rotateRefreshToken(initial.refreshToken),
+        rotateRefreshToken(current.refreshToken),
+      ]);
+
+      expect(results.some((result) => result.status === 'rejected')).toBe(true);
+
+      const family = await prisma.authSession.findMany({
+        where: { familyId: originalSession.familyId },
+      });
+
+      expect(family.length).toBeGreaterThanOrEqual(2);
+      expect(family.length).toBeLessThanOrEqual(3);
+      expect(family.every((session) => session.revokedAt !== null)).toBe(true);
+    }
+  });
 });

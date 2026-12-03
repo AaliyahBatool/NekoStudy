@@ -1,11 +1,16 @@
-import { Activity, ArrowUpRight, House, PanelsTopLeft } from 'lucide-react';
+import { Activity, ArrowUpRight, House, LogOut, PanelsTopLeft } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
 import { copy } from '../copy';
+import { useLogout } from '../features/auth/use-auth';
 import { useScenes } from '../features/scenes/use-scenes';
 import { getHealth } from '../lib/api-client';
 
 export function HomePage() {
+  const navigate = useNavigate();
+  const logoutMutation = useLogout();
+
   const scenes = useScenes();
   const health = useQuery({
     queryKey: ['health'],
@@ -13,6 +18,14 @@ export function HomePage() {
     refetchInterval: 30_000,
     retry: 1,
   });
+
+  function handleLogout() {
+    logoutMutation.mutate(undefined, {
+      onSuccess: () => {
+        void navigate('/login', { replace: true });
+      },
+    });
+  }
 
   const servicesConnected =
     health.data?.status === 'ok' &&
@@ -22,35 +35,52 @@ export function HomePage() {
   return (
     <main className="page">
       <header className="topbar">
-        <a className="brand" href="/" aria-label={copy.brand.name}>
+        <Link className="brand" to="/" aria-label={copy.brand.name}>
           <span className="brand-mark">
             <House size={19} strokeWidth={2.2} />
           </span>
           <span>{copy.brand.name}</span>
-        </a>
+        </Link>
 
-        <div
-          className="service-status"
-          title={
-            servicesConnected
-              ? copy.status.connected
-              : health.isLoading
-                ? copy.status.checking
-                : copy.status.unavailable
-          }
-          role="status"
-          aria-live="polite"
-        >
-          <span className={`status-dot ${servicesConnected ? 'is-online' : 'is-offline'}`} />
-          <span>
-            {health.isLoading
-              ? copy.status.checking
-              : servicesConnected
+        <div className="topbar-actions">
+          <div
+            className="service-status"
+            title={
+              servicesConnected
                 ? copy.status.connected
-                : copy.status.unavailable}
-          </span>
+                : health.isLoading
+                  ? copy.status.checking
+                  : copy.status.unavailable
+            }
+            role="status"
+            aria-live="polite"
+          >
+            <span className={`status-dot ${servicesConnected ? 'is-online' : 'is-offline'}`} />
+            <span>
+              {health.isLoading
+                ? copy.status.checking
+                : servicesConnected
+                  ? copy.status.connected
+                  : copy.status.unavailable}
+            </span>
+          </div>
+
+          <button
+            className="text-button sign-out-button"
+            disabled={logoutMutation.isPending}
+            onClick={handleLogout}
+            type="button"
+          >
+            <LogOut size={15} />
+            {logoutMutation.isPending ? copy.auth.loggingOut : copy.auth.logoutButton}
+          </button>
         </div>
       </header>
+      {logoutMutation.isError && (
+        <p className="auth-error" role="alert">
+          {copy.auth.logoutError}
+        </p>
+      )}
 
       <section className="welcome">
         <div>
