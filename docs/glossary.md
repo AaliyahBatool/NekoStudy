@@ -1,4 +1,4 @@
-﻿# UI glossary
+# UI glossary
 
 NekoStudy uses a friendly study-space vocabulary in user-facing text.
 

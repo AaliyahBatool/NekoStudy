@@ -11,6 +11,8 @@ import { requestIdMiddleware } from './middleware/request-id.js';
 import { errorHandler } from './middleware/error-handler.js';
 import healthRouter from './routes/health.js';
 import scenesRouter from './routes/scenes.js';
+import authRouter from './routes/auth.js';
+import meRouter from './routes/me.js';
 
 const app: Express = express();
 
@@ -64,6 +66,8 @@ app.use(
 // 7. API routes.
 app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/scenes', scenesRouter);
+app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/me', meRouter);
 
 // 8. Unknown routes become standard 404 errors.
 app.use((_req, _res, next) => {
