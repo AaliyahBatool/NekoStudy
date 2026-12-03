@@ -1,4 +1,5 @@
 import { Router, type Router as ExpressRouter } from 'express';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { parseCookie } from 'cookie';
 
@@ -48,20 +49,14 @@ const loginSchema = z
   })
   .strict();
 
-function getMetadata(
-  req: Parameters<typeof router.post>[1] extends never ? never : import('express').Request,
-) {
+function getMetadata(req: Request) {
   return {
     userAgent: req.get('user-agent') ?? null,
     ipAddress: req.ip ?? null,
   };
 }
 
-function setAuthCookies(
-  res: import('express').Response,
-  accessToken: string,
-  refreshToken: string,
-) {
+function setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
   const secure = env.NODE_ENV === 'production';
 
   res.cookie(ACCESS_TOKEN_COOKIE_NAME, accessToken, {
@@ -81,8 +76,9 @@ function setAuthCookies(
   });
 }
 
-function clearAuthCookies(res: import('express').Response) {
-  const secure = process.env.NODE_ENV === 'production';
+function clearAuthCookies(res: Response) {
+  const secure = env.NODE_ENV === 'production';
+
   const options = {
     httpOnly: true,
     secure,
@@ -99,7 +95,6 @@ function clearAuthCookies(res: import('express').Response) {
     path: REFRESH_TOKEN_COOKIE_PATH,
   });
 }
-
 router.post('/signup', limitSignup, async (req, res) => {
   const input = signupSchema.parse(req.body);
   const result = await signup(input, getMetadata(req));

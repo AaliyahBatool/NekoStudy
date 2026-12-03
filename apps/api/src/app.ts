@@ -16,6 +16,9 @@ import meRouter from './routes/me.js';
 
 const app: Express = express();
 
+// Render's reverse proxy is the first trusted hop.
+app.set('trust proxy', 1);
+
 // 1. Assign a unique ID to every incoming request.
 app.use(requestIdMiddleware);
 
