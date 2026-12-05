@@ -50,6 +50,8 @@ export class ApiError extends Error {
   }
 }
 
+let refreshing: Promise<void> | null = null;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -61,6 +63,7 @@ async function request<T>(
     body?: unknown;
     csrf?: boolean;
   } = {},
+  retryOnUnauthorized = true,
 ): Promise<T> {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = {
@@ -98,6 +101,11 @@ async function request<T>(
 
     const code = body && typeof body.code === 'string' ? body.code : 'UNKNOWN_ERROR';
 
+    if (response.status === 401 && retryOnUnauthorized && !path.startsWith('/api/v1/auth/')) {
+      await refreshOnce();
+      return request<T>(path, options, false);
+    }
+
     throw new ApiError(message, response.status, code);
   }
 
@@ -123,25 +131,15 @@ export async function refreshSession(): Promise<void> {
   });
 }
 
+function refreshOnce(): Promise<void> {
+  refreshing ??= refreshSession().finally(() => {
+    refreshing = null;
+  });
+
+  return refreshing;
+}
+
 export async function restoreSession(): Promise<Session | null> {
-  try {
-    return await getSession();
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) {
-      throw error;
-    }
-  }
-
-  try {
-    await refreshSession();
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      return null;
-    }
-
-    throw error;
-  }
-
   try {
     return await getSession();
   } catch (error) {
