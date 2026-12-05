@@ -50,6 +50,8 @@ export class ApiError extends Error {
   }
 }
 
+let refreshing: Promise<void> | null = null;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -100,7 +102,7 @@ async function request<T>(
     const code = body && typeof body.code === 'string' ? body.code : 'UNKNOWN_ERROR';
 
     if (response.status === 401 && retryOnUnauthorized && !path.startsWith('/api/v1/auth/')) {
-      await refreshSession();
+      await refreshOnce();
       return request<T>(path, options, false);
     }
 
@@ -127,6 +129,14 @@ export async function refreshSession(): Promise<void> {
     method: 'POST',
     csrf: true,
   });
+}
+
+function refreshOnce(): Promise<void> {
+  refreshing ??= refreshSession().finally(() => {
+    refreshing = null;
+  });
+
+  return refreshing;
 }
 
 export async function restoreSession(): Promise<Session | null> {
