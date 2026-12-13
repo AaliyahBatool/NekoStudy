@@ -1,5 +1,7 @@
 import { prisma } from '../../lib/db.js';
 import { AppError } from '../../lib/errors.js';
+import { MAX_OWNED_ROOMS } from '@nekostudy/shared';
+import { resolveAssetUrl } from '../scenes/scene-service.js';
 
 const roomSummarySelect = {
   id: true,
@@ -42,6 +44,19 @@ const roomSummarySelect = {
   },
 } as const;
 
+function withSceneUrls<T extends { scene: { assetKey: string; thumbnailKey: string } }>(room: T) {
+  const { assetKey, thumbnailKey, ...scene } = room.scene;
+
+  return {
+    ...room,
+    scene: {
+      ...scene,
+      assetUrl: resolveAssetUrl(assetKey),
+      thumbnailUrl: resolveAssetUrl(thumbnailKey),
+    },
+  };
+}
+
 export async function createRoom(ownerId: string, name: string, sceneId: string) {
   return prisma.$transaction(async (tx) => {
     const scene = await tx.scene.findUnique({
@@ -64,11 +79,11 @@ export async function createRoom(ownerId: string, name: string, sceneId: string)
       where: { ownerId },
     });
 
-    if (ownedCount >= 5) {
-      throw new AppError('CONFLICT', 409, 'You can own up to five cottages.');
+    if (ownedCount >= MAX_OWNED_ROOMS) {
+      throw new AppError('ROOM_LIMIT', 409, 'You can own up to five cottages.');
     }
 
-    return tx.room.create({
+    const room = await tx.room.create({
       data: {
         ownerId,
         name,
@@ -90,11 +105,13 @@ export async function createRoom(ownerId: string, name: string, sceneId: string)
       },
       select: roomSummarySelect,
     });
+
+    return withSceneUrls(room);
   });
 }
 
 export async function listRooms(userId: string) {
-  return prisma.room.findMany({
+  const rooms = await prisma.room.findMany({
     where: {
       OR: [
         { ownerId: userId },
@@ -112,10 +129,12 @@ export async function listRooms(userId: string) {
     orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     select: roomSummarySelect,
   });
+
+  return rooms.map(withSceneUrls);
 }
 
 export async function getRoom(roomId: string, userId: string) {
-  return prisma.room.findFirst({
+  const room = await prisma.room.findFirst({
     where: {
       id: roomId,
       OR: [
@@ -133,4 +152,6 @@ export async function getRoom(roomId: string, userId: string) {
     },
     select: roomSummarySelect,
   });
+
+  return room ? withSceneUrls(room) : null;
 }

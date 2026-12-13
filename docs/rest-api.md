@@ -47,17 +47,21 @@ Base path: `/api/v1`. JSON in, JSON out. Companion to `websocket-events.md`.
 Asset URLs are resolved from relative database keys using `ASSET_BASE_URL`.
 The database never stores environment-specific asset hostnames.
 
-### Rooms (a user owns up to 5)
+### Rooms (maximum `MAX_OWNED_ROOMS = 5` owned cottages)
 
-| Method | Path                    | Auth   | Notes                                                                                                                                                                                    | Returns                           |
-| ------ | ----------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| GET    | `/rooms`                | yes    | rooms I own and rooms I belong to, with scene and member count                                                                                                                           | `{ owned: [...], member: [...] }` |
-| PATCH  | `/rooms/:id`            | owner  | `{ sceneId?, name?, focusMin?, shortBreakMin?, longBreakMin?, cyclesBeforeLong? }`. Bounds-checked. If people are connected, the service also broadcasts (same code as the socket path). | room                              |
-| POST   | `/rooms/:id/close`      | owner  | removes all members except the owner, revokes the invite link, stops the timer, broadcasts `room:closed`. Scene, durations and agenda are kept. Creating a new link reopens the room.    | 204                               |
-| DELETE | `/rooms/:id`            | owner  | deletes the room (cascade: members, links, timer, agenda), broadcasts `room:deleted`. Study history is kept. UI must ask for confirmation.                                               | 204                               |
-| POST   | `/rooms`                | yes    | `{ name, sceneId }` creates a room with its own timer. 409 `ROOM_LIMIT` if you already own 5. Limit checked in a transaction.                                                            | 201 room                          |
-| GET    | `/rooms/:id`            | member | 403 if not a member, 404 if missing                                                                                                                                                      | room + members                    |
-| DELETE | `/rooms/:id/membership` | member | "Leave room"                                                                                                                                                                             | 204                               |
+The shared constant `MAX_OWNED_ROOMS` is exported from `@nekostudy/shared` and currently equals `5`. The signup-created default cottage counts toward this limit.
+
+| Method | Path                    | Auth   | Notes                                                                                                                                                                                                             | Returns            |
+| ------ | ----------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| GET    | `/rooms`                | yes    | Lists cottages I own and cottages I belong to. Each item includes scene details, `isOwner`, and `memberCount`. Closed or banned memberships are excluded for non-owners.                                          | `{ rooms: [...] }` |
+| PATCH  | `/rooms/:id`            | owner  | `{ sceneId?, name?, focusMin?, shortBreakMin?, longBreakMin?, cyclesBeforeLong? }`. Bounds-checked. If people are connected, the service also broadcasts (same code as the socket path).                          | room               |
+| POST   | `/rooms/:id/close`      | owner  | Removes all members except the owner, revokes the invite link, stops the timer, broadcasts `room:closed`. Scene, durations and agenda are kept. Creating a new link reopens the room.                             | 204                |
+| DELETE | `/rooms/:id`            | owner  | Deletes the room (cascade: members, links, timer, agenda), broadcasts `room:deleted`. Study history is kept. UI must ask for confirmation.                                                                        | 204                |
+| POST   | `/rooms`                | yes    | `{ name, sceneId }` creates a cottage with its own timer. Returns `409 ROOM_LIMIT` if the owner already owns `MAX_OWNED_ROOMS` cottages. The limit is checked transactionally with an owner-scoped advisory lock. | `201 { room }`     |
+| GET    | `/rooms/:id`            | member | Returns the cottage if the requester is its owner or an active member. Returns `404` if missing or inaccessible.                                                                                                  | `{ room }`         |
+| DELETE | `/rooms/:id/membership` | member | "Leave room".                                                                                                                                                                                                     | 204                |
+
+Room scene responses expose playable `assetUrl` and `thumbnailUrl` fields. Raw `assetKey` and `thumbnailKey` storage keys are not returned by these endpoints.
 
 ### Invites
 

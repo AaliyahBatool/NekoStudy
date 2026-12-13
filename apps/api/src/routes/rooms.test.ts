@@ -17,6 +17,22 @@ type RoomSummary = {
   id: string;
   isOwner: boolean;
   memberCount: number;
+  scene: {
+    id: string;
+    name: string;
+    category: string;
+    assetUrl: string;
+    thumbnailUrl: string;
+    ambientAudioUrl: string | null;
+    licenseNote: string | null;
+  };
+};
+
+type ApiErrorResponse = {
+  error: {
+    code: string;
+    message: string;
+  };
 };
 
 type RoomsListResponse = {
@@ -337,6 +353,10 @@ describe('Cottage creation concurrency', () => {
     const ownedRooms = rooms.filter((room) => room.isOwner);
 
     expect(ownedRooms).toHaveLength(5);
+    expect(ownedRooms[0].scene.assetUrl).toContain('/scenes/rainy-library.mp4');
+    expect(ownedRooms[0].scene.thumbnailUrl).toContain('/thumbnails/rainy-library.jpg');
+    expect(ownedRooms[0].scene).not.toHaveProperty('assetKey');
+    expect(ownedRooms[0].scene).not.toHaveProperty('thumbnailKey');
   });
 
   it('gets an accessible joined cottage', async () => {
@@ -355,6 +375,10 @@ describe('Cottage creation concurrency', () => {
         memberCount: 2,
       }),
     );
+    expect(roomResponse.room.scene.assetUrl).toContain('/scenes/rainy-library.mp4');
+    expect(roomResponse.room.scene.thumbnailUrl).toContain('/thumbnails/rainy-library.jpg');
+    expect(roomResponse.room.scene).not.toHaveProperty('assetKey');
+    expect(roomResponse.room.scene).not.toHaveProperty('thumbnailKey');
   });
 
   it.each([
@@ -379,6 +403,9 @@ describe('Cottage creation concurrency', () => {
       });
 
     expect(response.status).toBe(409);
+    const errorResponse = response.body as ApiErrorResponse;
+
+    expect(errorResponse.error.code).toBe('ROOM_LIMIT');
 
     expect(await prisma.room.count({ where: { ownerId: userId } })).toBe(5);
   });

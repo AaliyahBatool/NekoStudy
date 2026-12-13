@@ -1,7 +1,7 @@
 import { prisma } from '../../lib/db.js';
 import { env } from '../../config/env.js';
 
-function resolveAssetUrl(key: string): string {
+export function resolveAssetUrl(key: string): string {
   return `${env.ASSET_BASE_URL.replace(/\/+$/, '')}/${key
     .split('/')
     .map(encodeURIComponent)

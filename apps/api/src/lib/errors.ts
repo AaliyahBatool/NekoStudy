@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'INTERNAL'
   | 'EMAIL_TAKEN'
   | 'INVALID_CREDENTIALS'
+  | 'ROOM_LIMIT'
   | 'RATE_LIMITED';
 export class AppError extends Error {
   constructor(
