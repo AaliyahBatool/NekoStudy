@@ -1,0 +1,77 @@
+import { Router, type Request, type Router as ExpressRouter } from 'express';
+import { z } from 'zod';
+
+import { AppError } from '../lib/errors.js';
+import { authenticate } from '../middleware/authenticate.js';
+import { requireCsrf } from '../middleware/require-csrf.js';
+import { createRoom, getRoom, listRooms } from '../services/rooms/room-service.js';
+
+const router: ExpressRouter = Router();
+
+const createRoomSchema = z
+  .object({
+    name: z.string().trim().min(1).max(50),
+    sceneId: z.string().uuid(),
+  })
+  .strict();
+
+const roomIdSchema = z.string().uuid();
+
+function presentRoom<T extends { ownerId: string; _count: { members: number } }>(
+  room: T,
+  userId: string,
+) {
+  const { _count, ...data } = room;
+
+  return {
+    ...data,
+    isOwner: room.ownerId === userId,
+    memberCount: _count.members,
+  };
+}
+
+function getAuthenticatedUserId(req: Request): string {
+  if (!req.userId) {
+    throw new AppError('UNAUTHENTICATED', 401, 'Authentication required');
+  }
+
+  return req.userId;
+}
+
+// POST /api/v1/rooms
+router.post('/', authenticate, requireCsrf, async (req, res) => {
+  const userId = getAuthenticatedUserId(req);
+  const { name, sceneId } = createRoomSchema.parse(req.body);
+  const room = await createRoom(userId, name, sceneId);
+
+  res.status(201).json({
+    room: presentRoom(room, userId),
+  });
+});
+
+// GET /api/v1/rooms
+router.get('/', authenticate, async (req, res) => {
+  const userId = getAuthenticatedUserId(req);
+  const rooms = await listRooms(userId);
+
+  res.status(200).json({
+    rooms: rooms.map((room) => presentRoom(room, userId)),
+  });
+});
+
+// GET /api/v1/rooms/:roomId
+router.get('/:roomId', authenticate, async (req, res) => {
+  const userId = getAuthenticatedUserId(req);
+  const roomId = roomIdSchema.parse(req.params.roomId);
+  const room = await getRoom(roomId, userId);
+
+  if (!room) {
+    throw new AppError('NOT_FOUND', 404, 'Room not found.');
+  }
+
+  res.status(200).json({
+    room: presentRoom(room, userId),
+  });
+});
+
+export default router;
