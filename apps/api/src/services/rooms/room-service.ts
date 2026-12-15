@@ -2,6 +2,73 @@ import { prisma } from '../../lib/db.js';
 import { AppError } from '../../lib/errors.js';
 import { MAX_OWNED_ROOMS } from '@nekostudy/shared';
 import { resolveAssetUrl } from '../scenes/scene-service.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { acquireRoomLock } from './room-lock.js';
+import { clearRoomPresence, leaveSpecificRoomPresence } from '../presence/room-presence.js';
+import { getSocketServer } from '../../socket/runtime.js';
+import { withUserLock } from '../presence/user-lock.js';
+
+export type RoomSettingsUpdate = {
+  name?: string;
+  focusMin?: number;
+  shortBreakMin?: number;
+  longBreakMin?: number;
+  cyclesBeforeLong?: number;
+};
+
+async function assertCanManageRoom(
+  tx: Prisma.TransactionClient,
+  roomId: string,
+  userId: string,
+): Promise<void> {
+  const room = await tx.room.findUnique({
+    where: { id: roomId },
+    select: {
+      ownerId: true,
+      members: {
+        where: { userId },
+        select: { bannedAt: true },
+      },
+    },
+  });
+
+  if (!room) {
+    throw new AppError('NOT_FOUND', 404, 'Cottage not found.');
+  }
+
+  if (room.ownerId === userId) return;
+
+  const membership = room.members[0];
+
+  if (!membership || membership.bannedAt) {
+    throw new AppError('NOT_FOUND', 404, 'Cottage not found.');
+  }
+
+  throw new AppError('FORBIDDEN', 403, 'Only the owner can manage this cottage.');
+}
+
+function evictRoomSockets(roomId: string, userIds: string[]): void {
+  const io = getSocketServer();
+  if (!io) return;
+
+  for (const userId of userIds) {
+    io.to(`user:${userId}`).emit('room:left', { roomId });
+  }
+
+  const roomChannel = `room:${roomId}`;
+  io.in(roomChannel).socketsLeave(roomChannel);
+}
+
+function evictUserFromRoom(roomId: string, userId: string): void {
+  const io = getSocketServer();
+  if (!io) return;
+
+  const userRoom = `user:${userId}`;
+  const roomChannel = `room:${roomId}`;
+
+  io.to(userRoom).emit('room:left', { roomId });
+  io.in(userRoom).socketsLeave(roomChannel);
+}
 
 const roomSummarySelect = {
   id: true,
@@ -154,4 +221,119 @@ export async function getRoom(roomId: string, userId: string) {
   });
 
   return room ? withSceneUrls(room) : null;
+}
+
+export async function updateRoomSettings(
+  roomId: string,
+  userId: string,
+  updates: RoomSettingsUpdate,
+) {
+  if (Object.keys(updates).length === 0) {
+    throw new AppError('VALIDATION_ERROR', 422, 'At least one setting must be provided.');
+  }
+
+  return prisma.$transaction(async (tx) => {
+    await acquireRoomLock(tx, roomId);
+    await assertCanManageRoom(tx, roomId, userId);
+
+    const room = await tx.room.update({
+      where: { id: roomId },
+      data: updates,
+      select: roomSummarySelect,
+    });
+
+    return withSceneUrls(room);
+  });
+}
+
+export async function closeRoom(roomId: string, userId: string) {
+  const { room, affectedUserIds } = await prisma.$transaction(async (tx) => {
+    await acquireRoomLock(tx, roomId);
+    await assertCanManageRoom(tx, roomId, userId);
+
+    const currentRoom = await tx.room.findUnique({
+      where: { id: roomId },
+      select: { closedAt: true },
+    });
+
+    if (!currentRoom) {
+      throw new AppError('NOT_FOUND', 404, 'Cottage not found.');
+    }
+
+    const updatedRoom = await tx.room.update({
+      where: { id: roomId },
+      data: { closedAt: currentRoom.closedAt ?? new Date() },
+      select: roomSummarySelect,
+    });
+
+    const affectedUserIds = await clearRoomPresence(roomId);
+
+    return {
+      room: withSceneUrls(updatedRoom),
+      affectedUserIds,
+    };
+  });
+
+  evictRoomSockets(roomId, affectedUserIds);
+  return room;
+}
+
+export async function deleteRoom(roomId: string, userId: string): Promise<void> {
+  const affectedUserIds = await prisma.$transaction(async (tx) => {
+    await acquireRoomLock(tx, roomId);
+    await assertCanManageRoom(tx, roomId, userId);
+
+    const affectedUserIds = await clearRoomPresence(roomId);
+
+    await tx.room.delete({
+      where: { id: roomId },
+    });
+
+    return affectedUserIds;
+  });
+
+  evictRoomSockets(roomId, affectedUserIds);
+}
+
+export async function leaveRoom(roomId: string, userId: string): Promise<void> {
+  await withUserLock(userId, async () => {
+    await prisma.$transaction(async (tx) => {
+      await acquireRoomLock(tx, roomId);
+
+      const room = await tx.room.findUnique({
+        where: { id: roomId },
+        select: {
+          ownerId: true,
+          members: {
+            where: { userId },
+            select: { bannedAt: true },
+          },
+        },
+      });
+
+      if (!room) {
+        throw new AppError('NOT_FOUND', 404, 'Cottage not found.');
+      }
+
+      if (room.ownerId === userId) {
+        throw new AppError('CONFLICT', 409, 'The owner cannot leave their own cottage.');
+      }
+
+      const membership = room.members[0];
+
+      if (!membership || membership.bannedAt) {
+        throw new AppError('NOT_FOUND', 404, 'Cottage not found.');
+      }
+
+      await tx.roomMember.delete({
+        where: {
+          roomId_userId: { roomId, userId },
+        },
+      });
+
+      await leaveSpecificRoomPresence(roomId, userId);
+    });
+
+    evictUserFromRoom(roomId, userId);
+  });
 }

@@ -56,6 +56,19 @@ let secondUserRoomId: string;
 let closedRoomId: string;
 let bannedRoomId: string;
 let privateRoomId: string;
+let secondAccessToken: string;
+
+type CottageResponse = {
+  room: {
+    id: string;
+    name: string;
+    focusMin: number;
+    shortBreakMin: number;
+    longBreakMin: number;
+    cyclesBeforeLong: number;
+    closedAt: string | null;
+  };
+};
 
 describe('Cottage creation concurrency', () => {
   beforeAll(async () => {
@@ -162,6 +175,27 @@ describe('Cottage creation concurrency', () => {
     }
 
     secondUserRoomId = secondDefaultRoom.id;
+
+    const secondRawSetCookie: unknown = secondSignup.headers['set-cookie'];
+
+    const secondCookieList: string[] =
+      typeof secondRawSetCookie === 'string'
+        ? [secondRawSetCookie]
+        : Array.isArray(secondRawSetCookie)
+          ? secondRawSetCookie.filter(
+              (cookie: unknown): cookie is string => typeof cookie === 'string',
+            )
+          : [];
+
+    const secondAccessCookie = secondCookieList.find((cookie) =>
+      cookie.startsWith('access_token='),
+    );
+
+    if (!secondAccessCookie) {
+      throw new Error('Second signup response did not include an access token');
+    }
+
+    secondAccessToken = secondAccessCookie.split(';', 1)[0]!;
 
     // First user joins the second user's cottage.
     await prisma.roomMember.create({
@@ -427,5 +461,268 @@ describe('Cottage creation concurrency', () => {
     const response = await request(app).get('/api/v1/rooms/not-a-uuid').set('Cookie', accessToken);
 
     expect(response.status).toBe(422);
+  });
+
+  describe('Cottage lifecycle authorization', () => {
+    async function createOwnedCottage(name: string) {
+      return prisma.room.create({
+        data: {
+          ownerId: secondUserId,
+          sceneId: DEFAULT_SCENE_ID,
+          name,
+          members: {
+            create: { userId: secondUserId },
+          },
+          timer: {
+            create: {
+              mode: 'idle',
+              startedAt: null,
+              durationMs: null,
+              pausedAt: null,
+              accumulatedMs: 0,
+              cycleCount: 0,
+              version: 0,
+            },
+          },
+        },
+      });
+    }
+    const ownerOnlyRequests = [
+      {
+        action: 'update',
+        method: 'patch' as const,
+        path: (id: string) => `/api/v1/rooms/${id}`,
+        body: { name: 'Updated Cottage' },
+      },
+      {
+        action: 'close',
+        method: 'post' as const,
+        path: (id: string) => `/api/v1/rooms/${id}/close`,
+      },
+      {
+        action: 'delete',
+        method: 'delete' as const,
+        path: (id: string) => `/api/v1/rooms/${id}`,
+      },
+    ];
+
+    it.each(ownerOnlyRequests)(
+      'rejects a neighbour attempting to $action',
+      async ({ method, path, body }) => {
+        const response = await request(app)
+          [method](path(secondUserRoomId))
+          .set('Cookie', accessToken)
+          .set('x-csrf-protection', '1')
+          .send(body ?? {});
+
+        expect(response.status).toBe(403);
+      },
+    );
+
+    it.each(ownerOnlyRequests)(
+      'hides a private cottage from a non-member attempting to $action',
+      async ({ method, path, body }) => {
+        const response = await request(app)
+          [method](path(privateRoomId))
+          .set('Cookie', accessToken)
+          .set('x-csrf-protection', '1')
+          .send(body ?? {});
+
+        expect(response.status).toBe(404);
+      },
+    );
+
+    it('prevents the owner from leaving their own cottage', async () => {
+      const response = await request(app)
+        .delete(`/api/v1/rooms/${secondUserRoomId}/members/me`)
+        .set('Cookie', secondAccessToken)
+        .set('x-csrf-protection', '1');
+
+      expect(response.status).toBe(409);
+    });
+
+    it('hides a private cottage when a non-member attempts to leave', async () => {
+      const response = await request(app)
+        .delete(`/api/v1/rooms/${privateRoomId}/members/me`)
+        .set('Cookie', accessToken)
+        .set('x-csrf-protection', '1');
+
+      expect(response.status).toBe(404);
+    });
+
+    it('allows an active neighbour to leave a cottage', async () => {
+      const response = await request(app)
+        .delete(`/api/v1/rooms/${secondUserRoomId}/members/me`)
+        .set('Cookie', accessToken)
+        .set('x-csrf-protection', '1');
+
+      expect(response.status).toBe(204);
+
+      const membership = await prisma.roomMember.findUnique({
+        where: {
+          roomId_userId: {
+            roomId: secondUserRoomId,
+            userId,
+          },
+        },
+      });
+
+      expect(membership).toBeNull();
+    });
+
+    it('allows the owner to partially update cottage settings', async () => {
+      const cottage = await createOwnedCottage('Before Update');
+
+      const response = await request(app)
+        .patch(`/api/v1/rooms/${cottage.id}`)
+        .set('Cookie', secondAccessToken)
+        .set('x-csrf-protection', '1')
+        .send({
+          name: 'After Update',
+          focusMin: 50,
+        });
+
+      expect(response.status).toBe(200);
+      const responseBody = response.body as CottageResponse;
+
+      expect(responseBody.room).toEqual(
+        expect.objectContaining({
+          id: cottage.id,
+          name: 'After Update',
+          focusMin: 50,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          cyclesBeforeLong: 4,
+        }),
+      );
+
+      const saved = await prisma.room.findUniqueOrThrow({
+        where: { id: cottage.id },
+      });
+
+      expect(saved.name).toBe('After Update');
+      expect(saved.focusMin).toBe(50);
+      expect(saved.shortBreakMin).toBe(5);
+    });
+
+    it.each([
+      ['focusMin', 0],
+      ['focusMin', 181],
+      ['shortBreakMin', 0],
+      ['shortBreakMin', 31],
+      ['longBreakMin', 0],
+      ['longBreakMin', 61],
+      ['cyclesBeforeLong', 0],
+      ['cyclesBeforeLong', 9],
+    ])('rejects invalid %s value %i', async (field, value) => {
+      const cottage = await createOwnedCottage(`Invalid ${field}`);
+
+      const response = await request(app)
+        .patch(`/api/v1/rooms/${cottage.id}`)
+        .set('Cookie', secondAccessToken)
+        .set('x-csrf-protection', '1')
+        .send({ [field]: value });
+
+      expect(response.status).toBe(422);
+    });
+
+    it('allows the owner to close a cottage idempotently', async () => {
+      const cottage = await createOwnedCottage('Cottage to Close');
+
+      const path = `/api/v1/rooms/${cottage.id}/close`;
+
+      const firstResponse = await request(app)
+        .post(path)
+        .set('Cookie', secondAccessToken)
+        .set('x-csrf-protection', '1');
+
+      expect(firstResponse.status).toBe(200);
+
+      const firstBody = firstResponse.body as CottageResponse;
+      const firstClosedAt = firstBody.room.closedAt;
+      expect(firstClosedAt).toBeTruthy();
+
+      const secondResponse = await request(app)
+        .post(path)
+        .set('Cookie', secondAccessToken)
+        .set('x-csrf-protection', '1');
+
+      expect(secondResponse.status).toBe(200);
+      const secondBody = secondResponse.body as CottageResponse;
+      expect(secondBody.room.closedAt).toBe(firstClosedAt);
+    });
+
+    it('allows the owner to delete a cottage and preserves historical study sessions', async () => {
+      const cottage = await createOwnedCottage('Cottage to Delete');
+
+      await prisma.agendaItem.create({
+        data: {
+          roomId: cottage.id,
+          text: 'Test agenda item',
+          position: 0,
+          done: false,
+        },
+      });
+
+      await prisma.inviteLink.create({
+        data: {
+          roomId: cottage.id,
+          tokenHash: createHash('sha256').update(cottage.id).digest('hex'),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+
+      const studySession = await prisma.studySession.create({
+        data: {
+          userId: secondUserId,
+          roomId: cottage.id,
+          startedAt: new Date(Date.now() - 60_000),
+          endedAt: new Date(),
+          focusedSeconds: 60,
+        },
+      });
+
+      try {
+        const response = await request(app)
+          .delete(`/api/v1/rooms/${cottage.id}`)
+          .set('Cookie', secondAccessToken)
+          .set('x-csrf-protection', '1');
+
+        expect(response.status).toBe(204);
+
+        expect(await prisma.room.findUnique({ where: { id: cottage.id } })).toBeNull();
+        expect(await prisma.roomMember.findMany({ where: { roomId: cottage.id } })).toHaveLength(0);
+        expect(await prisma.roomTimer.findUnique({ where: { roomId: cottage.id } })).toBeNull();
+        expect(await prisma.agendaItem.findMany({ where: { roomId: cottage.id } })).toHaveLength(0);
+        expect(await prisma.inviteLink.findMany({ where: { roomId: cottage.id } })).toHaveLength(0);
+
+        const preservedSession = await prisma.studySession.findUniqueOrThrow({
+          where: { id: studySession.id },
+        });
+
+        expect(preservedSession.roomId).toBeNull();
+      } finally {
+        await prisma.studySession.deleteMany({
+          where: { id: studySession.id },
+        });
+      }
+    });
+
+    it.each([
+      ['update', 'patch', (id: string) => `/api/v1/rooms/${id}`],
+      ['close', 'post', (id: string) => `/api/v1/rooms/${id}/close`],
+      ['delete', 'delete', (id: string) => `/api/v1/rooms/${id}`],
+    ] as const)(
+      'returns 404 when the owner attempts to %s a missing cottage',
+      async (_, method, path) => {
+        const response = await request(app)
+          [method](path('00000000-0000-4000-8000-000000000099'))
+          .set('Cookie', secondAccessToken)
+          .set('x-csrf-protection', '1')
+          .send({ name: 'Missing Cottage' });
+
+        expect(response.status).toBe(404);
+      },
+    );
   });
 });

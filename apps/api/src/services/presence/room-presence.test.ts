@@ -3,7 +3,12 @@ import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
 import { redis } from '../../lib/redis.js';
 import { presenceKeys } from './keys.js';
-import { joinRoomPresence, leaveRoomPresence } from './room-presence.js';
+import {
+  joinRoomPresence,
+  leaveRoomPresence,
+  leaveSpecificRoomPresence,
+  clearRoomPresence,
+} from './room-presence.js';
 import { registerSocket, unregisterSocket } from './socket-registry.js';
 
 const userIds = new Set<string>();
@@ -37,6 +42,8 @@ afterEach(async () => {
       presenceKeys.roomUsers(roomId),
       presenceKeys.roomStatuses(roomId),
       presenceKeys.roomOwner(roomId),
+      presenceKeys.roomChat(roomId),
+      presenceKeys.roomAgendaVersion(roomId),
     ]),
   ];
 
@@ -322,5 +329,91 @@ describe('Room presence', () => {
     expect(await redis.zcard(presenceKeys.roomUsers(previousRoomId))).toBe(0);
     expect(await redis.zcard(presenceKeys.roomUsers(targetRoomId))).toBe(1);
     expect(await redis.get(presenceKeys.userActiveRoom(userId))).toBe(targetRoomId);
+  });
+
+  it('leaves the requested room when it is the active room', async () => {
+    const roomId = newRoom();
+    const userId = newUser();
+
+    await connectUser(userId);
+    await joinRoomPresence({
+      roomId,
+      userId,
+      ownerId: userId,
+      maxMembers: 5,
+    });
+    await redis.zadd(presenceKeys.disconnectDeadlines(), Date.now() + 10_000, userId);
+
+    const result = await leaveSpecificRoomPresence(roomId, userId);
+
+    expect(result).toEqual({
+      status: 'left',
+      roomId,
+      hostChange: {
+        roomId,
+        previousHostId: userId,
+        hostId: null,
+      },
+    });
+    expect(await redis.zscore(presenceKeys.roomUsers(roomId), userId)).toBeNull();
+    expect(await redis.hexists(presenceKeys.roomStatuses(roomId), userId)).toBe(0);
+    expect(await redis.get(presenceKeys.userActiveRoom(userId))).toBeNull();
+    expect(await redis.zscore(presenceKeys.disconnectDeadlines(), userId)).toBeNull();
+  });
+
+  it('does not change presence when the user is active in a different room', async () => {
+    const roomId = newRoom();
+    const activeRoomId = newRoom();
+    const userId = newUser();
+
+    await redis.zadd(presenceKeys.roomUsers(roomId), Date.now(), userId);
+    await redis.hset(presenceKeys.roomStatuses(roomId), userId, 'focusing');
+    await redis.zadd(presenceKeys.roomUsers(activeRoomId), Date.now(), userId);
+    await redis.hset(presenceKeys.roomStatuses(activeRoomId), userId, 'break');
+    await redis.set(presenceKeys.userActiveRoom(userId), activeRoomId);
+    await redis.zadd(presenceKeys.disconnectDeadlines(), Date.now() + 10_000, userId);
+
+    const result = await leaveSpecificRoomPresence(roomId, userId);
+
+    expect(result).toEqual({ status: 'not_in_room' });
+    expect(await redis.get(presenceKeys.userActiveRoom(userId))).toBe(activeRoomId);
+    expect(await redis.zscore(presenceKeys.roomUsers(roomId), userId)).not.toBeNull();
+    expect(await redis.zscore(presenceKeys.roomUsers(activeRoomId), userId)).not.toBeNull();
+    expect(await redis.zscore(presenceKeys.disconnectDeadlines(), userId)).not.toBeNull();
+  });
+
+  it('clears room presence and preserves chat and agenda data', async () => {
+    const roomId = newRoom();
+    const firstUserId = newUser();
+    const secondUserId = newUser();
+    const otherRoomId = newRoom();
+
+    await redis.zadd(presenceKeys.roomUsers(roomId), 10, firstUserId, 20, secondUserId);
+    await redis.hset(
+      presenceKeys.roomStatuses(roomId),
+      firstUserId,
+      'focusing',
+      secondUserId,
+      'break',
+    );
+    await redis.set(presenceKeys.roomOwner(roomId), firstUserId);
+    await redis.set(presenceKeys.userActiveRoom(firstUserId), roomId);
+    await redis.set(presenceKeys.userActiveRoom(secondUserId), otherRoomId);
+    await redis.zadd(presenceKeys.disconnectDeadlines(), 30, firstUserId, 40, secondUserId);
+    await redis.set(presenceKeys.roomChat(roomId), 'preserve-chat');
+    await redis.set(presenceKeys.roomAgendaVersion(roomId), '7');
+
+    const affectedUserIds = await clearRoomPresence(roomId);
+
+    expect(affectedUserIds).toEqual([firstUserId, secondUserId]);
+    expect(await redis.exists(presenceKeys.roomUsers(roomId))).toBe(0);
+    expect(await redis.exists(presenceKeys.roomStatuses(roomId))).toBe(0);
+    expect(await redis.exists(presenceKeys.roomOwner(roomId))).toBe(0);
+    expect(await redis.get(presenceKeys.userActiveRoom(firstUserId))).toBeNull();
+    expect(await redis.get(presenceKeys.userActiveRoom(secondUserId))).toBe(otherRoomId);
+    expect(await redis.zscore(presenceKeys.disconnectDeadlines(), firstUserId)).toBeNull();
+    expect(await redis.zscore(presenceKeys.disconnectDeadlines(), secondUserId)).toBeNull();
+    expect(await redis.get(presenceKeys.roomChat(roomId))).toBe('preserve-chat');
+    expect(await redis.get(presenceKeys.roomAgendaVersion(roomId))).toBe('7');
   });
 });
