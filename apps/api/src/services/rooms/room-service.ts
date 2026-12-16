@@ -50,16 +50,42 @@ async function assertCanManageRoom(
   throw new AppError('FORBIDDEN', 403, 'Only the owner can manage this cottage.');
 }
 
-function evictRoomSockets(roomId: string, userIds: string[]): void {
+type RoomLifecycleEvent = 'room:closed' | 'room:deleted';
+
+function evictRoomSockets(roomId: string, userIds: string[], event: RoomLifecycleEvent): void {
   const io = getSocketServer();
   if (!io) return;
+
+  const roomChannel = `room:${roomId}`;
+
+  io.to(roomChannel).emit(event, { roomId });
 
   for (const userId of userIds) {
     io.to(`user:${userId}`).emit('room:left', { roomId });
   }
 
-  const roomChannel = `room:${roomId}`;
   io.in(roomChannel).socketsLeave(roomChannel);
+}
+
+function notifyPresenceLeft(
+  roomId: string,
+  userId: string,
+  hostChange: { hostId: string | null } | null,
+): void {
+  const io = getSocketServer();
+  if (!io) return;
+
+  const roomChannel = `room:${roomId}`;
+  const userRoom = `user:${userId}`;
+
+  io.to(roomChannel).except(userRoom).emit('presence:left', { userId });
+
+  if (hostChange) {
+    io.to(roomChannel).except(userRoom).emit('host:changed', {
+      roomId,
+      hostId: hostChange.hostId,
+    });
+  }
 }
 
 function evictUserFromRoom(roomId: string, userId: string): void {
@@ -250,16 +276,13 @@ export async function updateRoomSettings(
 }
 
 export async function closeRoom(roomId: string, userId: string) {
-  const { room, affectedUserIds } = await prisma.$transaction(async (tx) => {
+  const room = await prisma.$transaction(async (tx) => {
     await acquireRoomLock(tx, roomId);
     await assertCanManageRoom(tx, roomId, userId);
 
     const currentRoom = await tx.room.findUnique({
       where: { id: roomId },
-      select: {
-        ownerId: true,
-        closedAt: true,
-      },
+      select: { ownerId: true, closedAt: true },
     });
 
     if (!currentRoom) {
@@ -269,13 +292,6 @@ export async function closeRoom(roomId: string, userId: string) {
     const closedAt = currentRoom.closedAt ?? new Date();
 
     if (!currentRoom.closedAt) {
-      await tx.roomMember.deleteMany({
-        where: {
-          roomId,
-          userId: { not: currentRoom.ownerId },
-        },
-      });
-
       await tx.inviteLink.updateMany({
         where: { roomId, revokedAt: null },
         data: { revokedAt: closedAt },
@@ -300,33 +316,23 @@ export async function closeRoom(roomId: string, userId: string) {
       select: roomSummarySelect,
     });
 
-    const affectedUserIds = await clearRoomPresence(roomId);
-
-    return {
-      room: withSceneUrls(updatedRoom),
-      affectedUserIds,
-    };
+    return withSceneUrls(updatedRoom);
   });
 
-  evictRoomSockets(roomId, affectedUserIds);
+  const affectedUserIds = await clearRoomPresence(roomId);
+  evictRoomSockets(roomId, affectedUserIds, 'room:closed');
   return room;
 }
 
 export async function deleteRoom(roomId: string, userId: string): Promise<void> {
-  const affectedUserIds = await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async (tx) => {
     await acquireRoomLock(tx, roomId);
     await assertCanManageRoom(tx, roomId, userId);
-
-    const affectedUserIds = await clearRoomPresence(roomId);
-
-    await tx.room.delete({
-      where: { id: roomId },
-    });
-
-    return affectedUserIds;
+    await tx.room.delete({ where: { id: roomId } });
   });
 
-  evictRoomSockets(roomId, affectedUserIds);
+  const affectedUserIds = await clearRoomPresence(roomId);
+  evictRoomSockets(roomId, affectedUserIds, 'room:deleted');
 }
 
 export async function leaveRoom(roomId: string, userId: string): Promise<void> {
@@ -354,19 +360,20 @@ export async function leaveRoom(roomId: string, userId: string): Promise<void> {
       }
 
       const membership = room.members[0];
-
       if (!membership || membership.bannedAt) {
         throw new AppError('NOT_FOUND', 404, 'Cottage not found.');
       }
 
       await tx.roomMember.delete({
-        where: {
-          roomId_userId: { roomId, userId },
-        },
+        where: { roomId_userId: { roomId, userId } },
       });
-
-      await leaveSpecificRoomPresence(roomId, userId);
     });
+
+    const presence = await leaveSpecificRoomPresence(roomId, userId);
+
+    if (presence.status === 'left') {
+      notifyPresenceLeft(roomId, userId, presence.hostChange);
+    }
 
     evictUserFromRoom(roomId, userId);
   });

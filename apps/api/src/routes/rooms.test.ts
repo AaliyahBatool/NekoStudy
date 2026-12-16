@@ -836,7 +836,10 @@ describe('Cottage creation concurrency', () => {
         where: { roomId: cottage.id },
         select: { userId: true },
       });
-      expect(members.map((member) => member.userId)).toEqual([secondUserId]);
+      expect(members).toHaveLength(2);
+      expect(members.map((member) => member.userId)).toEqual(
+        expect.arrayContaining([secondUserId, userId]),
+      );
 
       const invite = await prisma.inviteLink.findFirstOrThrow({
         where: { roomId: cottage.id },

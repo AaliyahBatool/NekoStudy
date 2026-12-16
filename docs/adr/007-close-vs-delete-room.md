@@ -18,8 +18,8 @@ The database now includes a nullable `rooms.closed_at` column. This explicitly r
 
 Option 3.
 
-- **Close room:** marks the room as closed using `closed_at`. Non-owners cannot join a closed room; the owner retains access. The intended close workflow also removes members, revokes invite links, and stops the timer. Scene, durations, and agenda are retained.
-- **Reopen room:** clears `closed_at` through an explicit reopen operation. The exact invite-link and reopening workflow must be implemented and documented separately.
+- **Close room:** marks the room as closed using `closed_at`. Non-owners cannot join; the owner retains access. Memberships and room setup are preserved. Active invite links are revoked, live presence is cleared, and the timer is stopped.
+- **Reopen room:** creating a new invite clears `closed_at` and reopens the room. The previous invite remains revoked.
 - **Delete room:** removes the room completely, including members, links, agenda, and timer. Study history is retained with `room_id = null`.
 
 ## Consequences
