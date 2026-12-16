@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InvitePage } from '../InvitePage';
@@ -23,6 +23,11 @@ function RedirectStateProbe() {
   const state = location.state as { from?: { pathname?: string } } | null;
 
   return <p data-testid="login-redirect-target">{state?.from?.pathname ?? ''}</p>;
+}
+
+function JoinedRoomProbe() {
+  const { roomId = '' } = useParams();
+  return <p data-testid="joined-room-id">{roomId}</p>;
 }
 
 describe('InvitePage', () => {
@@ -147,6 +152,7 @@ describe('InvitePage', () => {
         <MemoryRouter initialEntries={[`/invite/${token}`]}>
           <Routes>
             <Route path="/invite/:token" element={<InvitePage />} />
+            <Route path="/rooms/:roomId" element={<JoinedRoomProbe />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -154,7 +160,7 @@ describe('InvitePage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Join cottage' }));
 
-    expect(await screen.findByText('Your invite was accepted.')).toBeTruthy();
+    expect((await screen.findByTestId('joined-room-id')).textContent).toBe('room-123');
 
     const acceptCall = fetchMock.mock.calls.find(([input]) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;

@@ -51,6 +51,24 @@ export interface AcceptedInvite {
   roomId: string;
 }
 
+export interface CottageRoom {
+  id: string;
+  name: string;
+  isOwner: boolean;
+  memberCount: number;
+  closedAt: string | null;
+  scene: {
+    name: string;
+    assetUrl: string;
+    thumbnailUrl: string;
+    ambientAudioUrl: string | null;
+  };
+}
+
+export function getRoom(roomId: string): Promise<{ room: CottageRoom }> {
+  return request<{ room: CottageRoom }>(`/api/v1/rooms/${encodeURIComponent(roomId)}`);
+}
+
 export function getInvitePreview(token: string): Promise<InvitePreview> {
   return request<InvitePreview>(`/api/v1/invites/${encodeURIComponent(token)}`);
 }

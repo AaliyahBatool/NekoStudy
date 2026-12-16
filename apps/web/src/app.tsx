@@ -6,6 +6,7 @@ import { RequireAuth } from './features/auth/RequireAuth';
 import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
 import { InvitePage } from './pages/InvitePage';
+import { CottagePage } from './pages/CottagePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,6 +41,7 @@ export function App() {
 
           <Route element={<RequireAuth />}>
             <Route path="/" element={<HomePage />} />
+            <Route path="/rooms/:roomId" element={<CottagePage />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

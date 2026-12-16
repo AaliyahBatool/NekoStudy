@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
 
 import { copy } from '../copy';
 import { useAuth } from '../features/auth/use-auth';
@@ -16,9 +16,13 @@ export function InvitePage() {
     enabled: token.length > 0,
     retry: false,
   });
+  const navigate = useNavigate();
 
   const acceptMutation = useMutation({
     mutationFn: () => acceptInvite(token),
+    onSuccess: ({ roomId }) => {
+      void navigate(`/rooms/${roomId}`, { replace: true });
+    },
   });
 
   const previewError =
@@ -67,13 +71,7 @@ export function InvitePage() {
               </p>
             )}
 
-            {acceptMutation.isSuccess ? (
-              <>
-                <h2>You’re in!</h2>
-                <p>Your invite was accepted.</p>
-                <Link to="/">Continue to NekoStudy</Link>
-              </>
-            ) : preview.data.state === 'valid' && auth.isPending ? (
+            {preview.data.state === 'valid' && auth.isPending ? (
               <p role="status">Checking your sign-in…</p>
             ) : preview.data.state === 'valid' && auth.isError ? (
               <p role="alert">We could not check your sign-in. Please try again.</p>
