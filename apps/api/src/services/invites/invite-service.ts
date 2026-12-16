@@ -91,6 +91,7 @@ export async function getInvitePreview(token: string) {
       revokedAt: true,
       room: {
         select: {
+          id: true,
           name: true,
           closedAt: true,
           maxMembers: true,
@@ -99,9 +100,6 @@ export async function getInvitePreview(token: string) {
           },
           scene: {
             select: { thumbnailKey: true },
-          },
-          _count: {
-            select: { members: true },
           },
         },
       },
@@ -113,7 +111,12 @@ export async function getInvitePreview(token: string) {
   }
 
   const { room } = invite;
-  const memberCount = room._count.members;
+  const memberCount = await prisma.roomMember.count({
+    where: {
+      roomId: room.id,
+      bannedAt: null,
+    },
+  });
   const now = new Date();
 
   const state =

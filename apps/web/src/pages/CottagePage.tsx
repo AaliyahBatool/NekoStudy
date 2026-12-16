@@ -1,16 +1,25 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 
 import type { ClientToServerEvents, RoomSnapshot, ServerToClientEvents } from '@nekostudy/shared';
 import { copy } from '../copy';
 import { ApiError, getRoom } from '../lib/api-client';
 
+type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'error';
+
 export function CottagePage() {
   const { roomId = '' } = useParams();
+  const navigate = useNavigate();
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null);
   const [socketError, setSocketError] = useState<string | null>(null);
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false),
+  );
 
   const roomQuery = useQuery({
     queryKey: ['room', roomId],
@@ -20,6 +29,17 @@ export function CottagePage() {
   });
 
   useEffect(() => {
+    const mediaQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!mediaQuery) return;
+
+    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches);
+    updatePreference();
+    mediaQuery.addEventListener?.('change', updatePreference);
+
+    return () => mediaQuery.removeEventListener?.('change', updatePreference);
+  }, []);
+
+  useEffect(() => {
     if (!roomId) return;
 
     const socket = io({
@@ -27,23 +47,60 @@ export function CottagePage() {
     }) as Socket<ServerToClientEvents, ClientToServerEvents>;
 
     socket.on('connect', () => {
+      setConnectionStatus('connecting');
+
       socket.emit('room:join', { roomId }, (response) => {
         if (!response.ok) {
           setSocketError(response.error.message);
+          setConnectionStatus('error');
           return;
         }
 
         setSocketError(null);
         setSnapshot(response.snapshot);
+        setConnectionStatus('connected');
       });
+    });
+
+    socket.on('disconnect', () => {
+      setConnectionStatus('reconnecting');
+    });
+
+    socket.on('connect_error', () => {
+      setConnectionStatus('reconnecting');
     });
 
     socket.on('room:snapshot', (nextSnapshot) => {
       setSnapshot(nextSnapshot);
     });
 
-    socket.on('connect_error', () => {
-      setSocketError('Could not connect to the live cottage.');
+    socket.on('presence:joined', (member) => {
+      setSnapshot((current) => {
+        if (!current || current.members.some((existing) => existing.userId === member.userId)) {
+          return current;
+        }
+
+        return { ...current, members: [...current.members, member] };
+      });
+    });
+
+    socket.on('presence:left', ({ userId: departedUserId }) => {
+      setSnapshot((current) => {
+        if (!current) return current;
+
+        return {
+          ...current,
+          members: current.members.filter((member) => member.userId !== departedUserId),
+        };
+      });
+    });
+
+    socket.on('host:changed', ({ hostId }) => {
+      setSnapshot((current) => (current ? { ...current, hostId } : current));
+    });
+
+    socket.on('room:left', () => {
+      void navigate('/');
     });
 
     return () => {
@@ -53,7 +110,7 @@ export function CottagePage() {
 
       socket.disconnect();
     };
-  }, [roomId]);
+  }, [navigate, roomId]);
 
   if (roomQuery.isPending) {
     return (
@@ -75,12 +132,14 @@ export function CottagePage() {
   }
 
   const { room } = roomQuery.data;
-  const memberCount = snapshot?.members.length ?? room.memberCount;
+  const memberCount = snapshot
+    ? `${snapshot.members.length} here · ${room.memberCount} ${copy.member.plural}`
+    : `${room.memberCount} ${copy.member.plural}`;
 
   return (
     <main className="cottage-page">
       <video
-        autoPlay
+        autoPlay={!prefersReducedMotion}
         className="cottage-background"
         loop
         muted
@@ -98,11 +157,11 @@ export function CottagePage() {
         </Link>
         <p className="eyebrow">{room.scene.name}</p>
         <h1>{room.name}</h1>
-        <p>
-          {memberCount} {copy.member.plural}
-        </p>
+        <p>{memberCount}</p>
 
-        {socketError && <p role="alert">{socketError}</p>}
+        {connectionStatus === 'connecting' && <p role="status">Connecting to cottage…</p>}
+        {connectionStatus === 'reconnecting' && <p role="status">Connection lost. Reconnecting…</p>}
+        {connectionStatus === 'error' && socketError && <p role="alert">{socketError}</p>}
 
         {snapshot && (
           <ul aria-label="Neighbours in this cottage">

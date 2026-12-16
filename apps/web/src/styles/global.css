@@ -660,3 +660,10 @@ a {
   min-height: 100vh;
   place-items: center;
 }
+
+.invite-scene-image {
+  display: block;
+  width: 100%;
+  border-radius: 1rem;
+  object-fit: cover;
+}

@@ -28,7 +28,7 @@ describe('CottagePage', () => {
       id: roomId,
       name: 'Rainy Library Cottage',
       isOwner: true,
-      memberCount: 1,
+      memberCount: 2,
       closedAt: null,
       scene: {
         name: 'Rainy Library',
@@ -139,7 +139,7 @@ describe('CottagePage', () => {
 
     connectListener();
 
-    expect(await screen.findByText('2 neighbours')).toBeTruthy();
+    expect(await screen.findByText('2 here · 2 neighbours')).toBeTruthy();
     expect(screen.getByText('Mina')).toBeTruthy();
     expect(screen.getByText('Ari')).toBeTruthy();
 

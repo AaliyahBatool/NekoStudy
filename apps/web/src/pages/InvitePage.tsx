@@ -42,47 +42,43 @@ export function InvitePage() {
           <span>{copy.brand.name}</span>
         </Link>
 
-        <p className="eyebrow">A LITTLE SPACE TO FOCUS</p>
+        <p className="eyebrow">{copy.auth.eyebrow}</p>
 
-        {preview.isPending && <p role="status">Loading invite…</p>}
+        {preview.isPending && <p role="status">{copy.invite.loading}</p>}
 
         {preview.isError && <p role="alert">{previewError}</p>}
 
         {preview.data && (
           <>
             <h1 id="invite-title">{preview.data.roomName}</h1>
-            <p className="auth-description">Hosted by {preview.data.ownerName}</p>
+            <p className="auth-description">{copy.invite.hostedBy(preview.data.ownerName)}</p>
 
-            <img
-              src={preview.data.sceneThumbnailUrl}
-              alt=""
-              style={{ width: '100%', borderRadius: '1rem' }}
-            />
+            <img className="invite-scene-image" src={preview.data.sceneThumbnailUrl} alt="" />
 
-            <p>{preview.data.memberCount} neighbours in this cottage</p>
+            <p>{copy.invite.memberCount(preview.data.memberCount)}</p>
 
             {preview.data.state !== 'valid' && (
               <p role="alert">
                 {preview.data.state === 'revoked'
-                  ? 'This invite has been turned off.'
+                  ? copy.invite.revoked
                   : preview.data.state === 'expired'
-                    ? 'This invite has expired.'
-                    : 'This cottage is full.'}
+                    ? copy.invite.expired
+                    : copy.invite.full}
               </p>
             )}
 
             {preview.data.state === 'valid' && auth.isPending ? (
-              <p role="status">Checking your sign-in…</p>
+              <p role="status">{copy.invite.checkingSignIn}</p>
             ) : preview.data.state === 'valid' && auth.isError ? (
-              <p role="alert">We could not check your sign-in. Please try again.</p>
+              <p role="alert">{copy.invite.signInError}</p>
             ) : preview.data.state === 'valid' && !auth.data ? (
               <p className="auth-switch">
                 <Link to="/login" state={{ from: location }}>
-                  Sign in
+                  {copy.auth.loginLink}
                 </Link>
-                {' or '}
+                {copy.invite.or}
                 <Link to="/signup" state={{ from: location }}>
-                  Create an account
+                  {copy.auth.signupLink}
                 </Link>
               </p>
             ) : preview.data.state === 'valid' ? (
@@ -93,7 +89,7 @@ export function InvitePage() {
                   onClick={() => acceptMutation.mutate()}
                   type="button"
                 >
-                  {acceptMutation.isPending ? 'Joining…' : 'Join cottage'}
+                  {acceptMutation.isPending ? copy.invite.joining : copy.invite.join}
                 </button>
                 {acceptMutation.isError && <p role="alert">{acceptError}</p>}
               </>
