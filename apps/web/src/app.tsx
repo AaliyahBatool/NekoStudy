@@ -5,6 +5,7 @@ import { copy } from './copy';
 import { RequireAuth } from './features/auth/RequireAuth';
 import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
+import { InvitePage } from './pages/InvitePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,6 +35,8 @@ export function App() {
         <Routes>
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/signup" element={<AuthPage mode="signup" />} />
+
+          <Route path="/invite/:token" element={<InvitePage />} />
 
           <Route element={<RequireAuth />}>
             <Route path="/" element={<HomePage />} />

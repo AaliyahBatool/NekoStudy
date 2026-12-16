@@ -7,6 +7,9 @@ import { acquireRoomLock } from './room-lock.js';
 import { clearRoomPresence, leaveSpecificRoomPresence } from '../presence/room-presence.js';
 import { getSocketServer } from '../../socket/runtime.js';
 import { withUserLock } from '../presence/user-lock.js';
+import { createHash, randomBytes } from 'node:crypto';
+
+import { env } from '../../config/env.js';
 
 export type RoomSettingsUpdate = {
   name?: string;
@@ -253,16 +256,47 @@ export async function closeRoom(roomId: string, userId: string) {
 
     const currentRoom = await tx.room.findUnique({
       where: { id: roomId },
-      select: { closedAt: true },
+      select: {
+        ownerId: true,
+        closedAt: true,
+      },
     });
 
     if (!currentRoom) {
       throw new AppError('NOT_FOUND', 404, 'Cottage not found.');
     }
 
+    const closedAt = currentRoom.closedAt ?? new Date();
+
+    if (!currentRoom.closedAt) {
+      await tx.roomMember.deleteMany({
+        where: {
+          roomId,
+          userId: { not: currentRoom.ownerId },
+        },
+      });
+
+      await tx.inviteLink.updateMany({
+        where: { roomId, revokedAt: null },
+        data: { revokedAt: closedAt },
+      });
+
+      await tx.roomTimer.updateMany({
+        where: { roomId },
+        data: {
+          mode: 'idle',
+          startedAt: null,
+          durationMs: null,
+          pausedAt: null,
+          accumulatedMs: 0,
+          version: { increment: 1 },
+        },
+      });
+    }
+
     const updatedRoom = await tx.room.update({
       where: { id: roomId },
-      data: { closedAt: currentRoom.closedAt ?? new Date() },
+      data: { closedAt },
       select: roomSummarySelect,
     });
 
@@ -335,5 +369,78 @@ export async function leaveRoom(roomId: string, userId: string): Promise<void> {
     });
 
     evictUserFromRoom(roomId, userId);
+  });
+}
+
+export async function createRoomInvite(roomId: string, userId: string, expiresInDays: number) {
+  const token = randomBytes(32).toString('base64url');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + expiresInDays * 24 * 60 * 60 * 1000);
+
+  await prisma.$transaction(async (tx) => {
+    await acquireRoomLock(tx, roomId);
+    await assertCanManageRoom(tx, roomId, userId);
+
+    await tx.inviteLink.updateMany({
+      where: { roomId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+
+    await tx.room.update({
+      where: { id: roomId },
+      data: { closedAt: null },
+    });
+
+    await tx.inviteLink.create({
+      data: { roomId, tokenHash, expiresAt, createdAt: now },
+    });
+  });
+
+  return {
+    url: new URL(`/invite/${token}`, env.CLIENT_ORIGIN).toString(),
+    expiresAt: expiresAt.toISOString(),
+  };
+}
+
+export async function getActiveRoomInvite(roomId: string, userId: string) {
+  return prisma.$transaction(async (tx) => {
+    await acquireRoomLock(tx, roomId);
+    await assertCanManageRoom(tx, roomId, userId);
+
+    const invite = await tx.inviteLink.findFirst({
+      where: {
+        roomId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        createdAt: true,
+        expiresAt: true,
+      },
+    });
+
+    if (!invite) {
+      throw new AppError('NOT_FOUND', 404, 'No active invite exists for this cottage.');
+    }
+
+    return invite;
+  });
+}
+
+export async function revokeActiveRoomInvite(roomId: string, userId: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await acquireRoomLock(tx, roomId);
+    await assertCanManageRoom(tx, roomId, userId);
+
+    await tx.inviteLink.updateMany({
+      where: {
+        roomId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      data: { revokedAt: new Date() },
+    });
   });
 }

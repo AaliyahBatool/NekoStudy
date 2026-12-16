@@ -8,7 +8,11 @@ export type ErrorCode =
   | 'EMAIL_TAKEN'
   | 'INVALID_CREDENTIALS'
   | 'ROOM_LIMIT'
-  | 'RATE_LIMITED';
+  | 'RATE_LIMITED'
+  | 'INVITE_INVALID'
+  | 'BANNED'
+  | 'ROOM_FULL'
+  | 'SCENE_NOT_FOUND';
 export class AppError extends Error {
   constructor(
     public readonly code: ErrorCode,

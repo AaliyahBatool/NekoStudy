@@ -12,7 +12,11 @@ import {
   closeRoom,
   deleteRoom,
   leaveRoom,
+  createRoomInvite,
+  getActiveRoomInvite,
+  revokeActiveRoomInvite,
 } from '../services/rooms/room-service.js';
+import { limitInviteCreation } from '../middleware/auth-rate-limit.js';
 
 const router: ExpressRouter = Router();
 
@@ -20,6 +24,12 @@ const createRoomSchema = z
   .object({
     name: z.string().trim().min(1).max(50),
     sceneId: z.string().uuid(),
+  })
+  .strict();
+
+const createInviteSchema = z
+  .object({
+    expiresInDays: z.number().int().min(1).max(30).optional(),
   })
   .strict();
 
@@ -128,6 +138,39 @@ router.delete('/:roomId/members/me', authenticate, requireCsrf, async (req, res)
   const roomId = roomIdSchema.parse(req.params.roomId);
 
   await leaveRoom(roomId, userId);
+
+  res.status(204).end();
+});
+
+router.post(
+  '/:roomId/invites',
+  authenticate,
+  requireCsrf,
+  limitInviteCreation,
+  async (req, res) => {
+    const userId = getAuthenticatedUserId(req);
+    const roomId = roomIdSchema.parse(req.params.roomId);
+    const { expiresInDays } = createInviteSchema.parse(req.body);
+
+    const invite = await createRoomInvite(roomId, userId, expiresInDays ?? 7);
+
+    res.status(201).json(invite);
+  },
+);
+
+router.get('/:roomId/invites/active', authenticate, async (req, res) => {
+  const userId = getAuthenticatedUserId(req);
+  const roomId = roomIdSchema.parse(req.params.roomId);
+  const invite = await getActiveRoomInvite(roomId, userId);
+
+  res.status(200).json(invite);
+});
+
+router.delete('/:roomId/invites/active', authenticate, requireCsrf, async (req, res) => {
+  const userId = getAuthenticatedUserId(req);
+  const roomId = roomIdSchema.parse(req.params.roomId);
+
+  await revokeActiveRoomInvite(roomId, userId);
 
   res.status(204).end();
 });

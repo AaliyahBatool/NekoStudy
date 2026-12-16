@@ -14,6 +14,7 @@ import scenesRouter from './routes/scenes.js';
 import authRouter from './routes/auth.js';
 import meRouter from './routes/me.js';
 import roomsRouter from './routes/rooms.js';
+import invitesRouter from './routes/invites.js';
 
 const app: Express = express();
 
@@ -73,6 +74,7 @@ app.use('/api/v1/scenes', scenesRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/me', meRouter);
 app.use('/api/v1/rooms', roomsRouter);
+app.use('/api/v1/invites', invitesRouter);
 
 // 8. Unknown routes become standard 404 errors.
 app.use((_req, _res, next) => {
