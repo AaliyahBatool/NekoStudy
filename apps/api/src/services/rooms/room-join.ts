@@ -1,6 +1,5 @@
 import type { SocketErrorCode } from '@nekostudy/shared';
-
-import { prisma } from '../../lib/db.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 
 export class RoomJoinError extends Error {
   constructor(
@@ -25,12 +24,15 @@ export interface RoomJoinContext {
     cyclesBeforeLong: number;
     closedAt: Date | null;
   };
-
   displayName: string;
 }
 
-export async function getRoomJoinContext(roomId: string, userId: string): Promise<RoomJoinContext> {
-  const room = await prisma.room.findUnique({
+export async function getRoomJoinContext(
+  tx: Prisma.TransactionClient,
+  roomId: string,
+  userId: string,
+): Promise<RoomJoinContext> {
+  const room = await tx.room.findUnique({
     where: { id: roomId },
     select: {
       id: true,
@@ -50,7 +52,7 @@ export async function getRoomJoinContext(roomId: string, userId: string): Promis
     throw new RoomJoinError('NOT_FOUND', 'Room not found');
   }
 
-  const membership = await prisma.roomMember.findUnique({
+  const membership = await tx.roomMember.findUnique({
     where: {
       roomId_userId: {
         roomId,
@@ -64,7 +66,6 @@ export async function getRoomJoinContext(roomId: string, userId: string): Promis
 
   const isOwner = room.ownerId === userId;
 
-  // The owner must always retain access to their own room.
   if (!isOwner && !membership) {
     throw new RoomJoinError('FORBIDDEN', 'You are not a member of this room');
   }
@@ -77,7 +78,7 @@ export async function getRoomJoinContext(roomId: string, userId: string): Promis
     throw new RoomJoinError('FORBIDDEN', 'This room is closed');
   }
 
-  const user = await prisma.user.findUnique({
+  const user = await tx.user.findUnique({
     where: { id: userId },
     select: { displayName: true },
   });

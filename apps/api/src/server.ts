@@ -8,6 +8,7 @@ import { logger } from './lib/logger.js';
 import { prisma } from './lib/db.js';
 import { redis } from './lib/redis.js';
 import { authenticateSocket } from './socket/auth-middleware.js';
+import { registerSocketServer } from './socket/runtime.js';
 
 import type {
   ClientToServerEvents,
@@ -44,6 +45,8 @@ const io = new SocketIOServer<
     credentials: true,
   },
 });
+
+registerSocketServer(io);
 
 io.use((socket, next) => {
   void authenticateSocket(socket, next);

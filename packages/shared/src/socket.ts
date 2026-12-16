@@ -148,6 +148,8 @@ export interface ServerToClientEvents {
   'presence:left': (payload: PresenceLeftPayload) => void;
   'host:changed': (payload: { roomId: string; hostId: string | null }) => void;
   'room:left': (payload: { roomId: string }) => void;
+  'room:closed': (payload: { roomId: string }) => void;
+  'room:deleted': (payload: { roomId: string }) => void;
 }
 
 // Socket.IO uses this empty event map because we define no inter-server events.

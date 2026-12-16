@@ -39,6 +39,48 @@ export interface LoginInput {
   password: string;
 }
 
+export interface InvitePreview {
+  state: 'valid' | 'revoked' | 'expired' | 'full';
+  roomName: string;
+  ownerName: string;
+  sceneThumbnailUrl: string;
+  memberCount: number;
+}
+
+export interface AcceptedInvite {
+  roomId: string;
+}
+
+export interface CottageRoom {
+  id: string;
+  name: string;
+  isOwner: boolean;
+  memberCount: number;
+  closedAt: string | null;
+  scene: {
+    name: string;
+    assetUrl: string;
+    thumbnailUrl: string;
+    ambientAudioUrl: string | null;
+  };
+}
+
+export function getRoom(roomId: string): Promise<{ room: CottageRoom }> {
+  return request<{ room: CottageRoom }>(`/api/v1/rooms/${encodeURIComponent(roomId)}`);
+}
+
+export function getInvitePreview(token: string): Promise<InvitePreview> {
+  return request<InvitePreview>(`/api/v1/invites/${encodeURIComponent(token)}`);
+}
+
+export function acceptInvite(token: string): Promise<AcceptedInvite> {
+  return request<AcceptedInvite>(`/api/v1/invites/${encodeURIComponent(token)}/accept`, {
+    method: 'POST',
+    body: {},
+    csrf: true,
+  });
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,

@@ -6,6 +6,8 @@ import { getRoomJoinContext, RoomJoinError } from '../../services/rooms/room-joi
 import { joinRoomPresence } from '../../services/presence/room-presence.js';
 import { roomJoinSchema } from '../schemas/room-join.js';
 import { withUserLock } from '../../services/presence/user-lock.js';
+import { prisma } from '../../lib/db.js';
+import { acquireRoomLock } from '../../services/rooms/room-lock.js';
 
 export function registerRoomJoinHandler(io: AppSocketServer, socket: AppSocket): void {
   socket.on('room:join', (payload, ack) => {
@@ -40,86 +42,88 @@ export function registerRoomJoinHandler(io: AppSocketServer, socket: AppSocket):
 
       try {
         await withUserLock(userId, async () => {
-          // 1. Verify room access and load persisted room settings.
-          const context = await getRoomJoinContext(result.data.roomId, userId);
+          await prisma.$transaction(async (tx) => {
+            await acquireRoomLock(tx, result.data.roomId);
 
-          // 2. Update Redis presence atomically.
-          const presence = await joinRoomPresence({
-            roomId: context.room.id,
-            userId,
-            ownerId: context.room.ownerId,
-            maxMembers: context.room.maxMembers,
-          });
+            const context = await getRoomJoinContext(tx, result.data.roomId, userId);
 
-          if (presence.status === 'room_full') {
-            ack({
-              ok: false,
-              error: {
-                code: 'ROOM_FULL',
-                message: 'This room has reached its member limit',
-              },
-            });
-            return;
-          }
-
-          if (presence.status === 'not_connected') {
-            ack({
-              ok: false,
-              error: {
-                code: 'UNAUTHENTICATED',
-                message: 'Socket presence is not registered',
-              },
-            });
-            return;
-          }
-
-          const userRoom = `user:${userId}`;
-          const targetRoom = `room:${context.room.id}`;
-
-          // 3. Move every tab belonging to this user when necessary.
-          if (presence.status === 'joined' && presence.previousRoomId) {
-            io.in(userRoom).socketsLeave(`room:${presence.previousRoomId}`);
-          }
-
-          // Also handles a newly connected tab joining an existing room.
-          io.in(userRoom).socketsJoin(targetRoom);
-
-          // 4. Notify the previous room when this user moved.
-          if (presence.status === 'joined' && presence.previousRoomId) {
-            io.to(`room:${presence.previousRoomId}`).emit('presence:left', {
+            const presence = await joinRoomPresence({
+              roomId: context.room.id,
               userId,
+              ownerId: context.room.ownerId,
+              maxMembers: context.room.maxMembers,
             });
-          }
 
-          // 5. Notify the target room only for a genuine new presence entry.
-          if (presence.status === 'joined') {
-            io.to(targetRoom).except(userRoom).emit('presence:joined', {
-              userId,
-              displayName: context.displayName,
-              status: 'focusing',
-              joinedAt: presence.joinedAt.toISOString(),
+            if (presence.status === 'room_full') {
+              ack({
+                ok: false,
+                error: {
+                  code: 'ROOM_FULL',
+                  message: 'This room has reached its member limit',
+                },
+              });
+              return;
+            }
+
+            if (presence.status === 'not_connected') {
+              ack({
+                ok: false,
+                error: {
+                  code: 'UNAUTHENTICATED',
+                  message: 'Socket presence is not registered',
+                },
+              });
+              return;
+            }
+
+            const userRoom = `user:${userId}`;
+            const targetRoom = `room:${context.room.id}`;
+
+            // Move every tab belonging to this user when necessary.
+            if (presence.status === 'joined' && presence.previousRoomId) {
+              io.in(userRoom).socketsLeave(`room:${presence.previousRoomId}`);
+            }
+
+            // Also handles a newly connected tab joining an existing room.
+            io.in(userRoom).socketsJoin(targetRoom);
+
+            // Notify the previous room when this user moved.
+            if (presence.status === 'joined' && presence.previousRoomId) {
+              io.to(`room:${presence.previousRoomId}`).emit('presence:left', {
+                userId,
+              });
+            }
+
+            // Notify the target room only for a genuine new presence entry.
+            if (presence.status === 'joined') {
+              io.to(targetRoom).except(userRoom).emit('presence:joined', {
+                userId,
+                displayName: context.displayName,
+                status: 'focusing',
+                joinedAt: presence.joinedAt.toISOString(),
+              });
+            }
+
+            // Broadcast each host transition exactly once,
+            // after all of the user's sockets have moved.
+            for (const change of presence.hostChanges) {
+              io.to(`room:${change.roomId}`).emit('host:changed', {
+                roomId: change.roomId,
+                hostId: change.hostId,
+              });
+            }
+
+            // Build the authoritative room state.
+            const snapshot = await getRoomSnapshot(context.room.id);
+
+            // Update all tabs belonging to this user.
+            io.to(userRoom).emit('room:snapshot', snapshot);
+
+            // Return the snapshot to the requesting tab.
+            ack({
+              ok: true,
+              snapshot,
             });
-          }
-
-          // 6. Broadcast each host transition exactly once,
-          // after all of the user's sockets have moved.
-          for (const change of presence.hostChanges) {
-            io.to(`room:${change.roomId}`).emit('host:changed', {
-              roomId: change.roomId,
-              hostId: change.hostId,
-            });
-          }
-
-          // 7. Build the authoritative room state.
-          const snapshot = await getRoomSnapshot(context.room.id);
-
-          // 8. Update all tabs belonging to this user.
-          io.to(userRoom).emit('room:snapshot', snapshot);
-
-          // 9. Return the snapshot to the requesting tab.
-          ack({
-            ok: true,
-            snapshot,
           });
         });
       } catch (error) {

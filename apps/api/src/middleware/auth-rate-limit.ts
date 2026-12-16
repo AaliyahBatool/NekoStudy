@@ -67,3 +67,21 @@ export const limitLogin: RequestHandler = createRateLimiter(5, 60, (req) => {
 
   return `login:${getClientIp(req)}:${email}`;
 });
+
+export const limitInvitePreview: RequestHandler = createRateLimiter(
+  30,
+  60,
+  (req) => `invite-preview:${getClientIp(req)}`,
+);
+
+export const limitInviteAccept: RequestHandler = createRateLimiter(
+  10,
+  60,
+  (req) => `invite-accept:${req.userId ?? 'anonymous'}`,
+);
+
+export const limitInviteCreation: RequestHandler = createRateLimiter(
+  10,
+  60 * 60,
+  (req) => `invite-create:${req.userId ?? 'anonymous'}`,
+);

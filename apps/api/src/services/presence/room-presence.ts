@@ -319,3 +319,112 @@ export async function leaveRoomPresence(userId: string): Promise<RoomLeaveResult
         : null,
   };
 }
+
+export async function leaveSpecificRoomPresence(
+  roomId: string,
+  userId: string,
+): Promise<RoomLeaveResult> {
+  const result = (await redis.eval(
+    leaveSpecificRoomScript,
+    5,
+    presenceKeys.userActiveRoom(userId),
+    presenceKeys.roomUsers(roomId),
+    presenceKeys.roomStatuses(roomId),
+    presenceKeys.disconnectDeadlines(),
+    presenceKeys.roomOwner(roomId),
+    userId,
+    roomId,
+  )) as string[];
+
+  const [status, returnedRoomId, previousHostId, hostId] = result;
+
+  if (status !== 'left' || !returnedRoomId) {
+    return { status: 'not_in_room' };
+  }
+
+  return {
+    status: 'left',
+    roomId: returnedRoomId,
+    hostChange:
+      previousHostId !== hostId
+        ? {
+            roomId: returnedRoomId,
+            previousHostId: previousHostId || null,
+            hostId: hostId || null,
+          }
+        : null,
+  };
+}
+
+const leaveSpecificRoomScript = `
+  local function getHost(usersKey, ownerKey)
+    local ownerId = redis.call("GET", ownerKey)
+
+    if ownerId and redis.call("ZSCORE", usersKey, ownerId) then
+      return ownerId
+    end
+
+    local earliest = redis.call("ZRANGE", usersKey, 0, 0)
+
+    if earliest[1] then
+      return earliest[1]
+    end
+
+    return ""
+  end
+
+  local userId = ARGV[1]
+  local roomId = ARGV[2]
+  local activeRoomId = redis.call("GET", KEYS[1])
+
+  -- Do not remove presence from a different active room.
+  if activeRoomId ~= roomId then
+    return { "not_in_room", "", "", "" }
+  end
+
+  local hostBefore = getHost(KEYS[2], KEYS[5])
+
+  redis.call("ZREM", KEYS[2], userId)
+  redis.call("HDEL", KEYS[3], userId)
+  redis.call("DEL", KEYS[1])
+  redis.call("ZREM", KEYS[4], userId)
+
+  local hostAfter = getHost(KEYS[2], KEYS[5])
+
+  return { "left", roomId, hostBefore, hostAfter }
+`;
+
+export async function clearRoomPresence(roomId: string): Promise<string[]> {
+  return (await redis.eval(
+    clearRoomPresenceScript,
+    4,
+    presenceKeys.roomUsers(roomId),
+    presenceKeys.roomStatuses(roomId),
+    presenceKeys.roomOwner(roomId),
+    presenceKeys.disconnectDeadlines(),
+    roomId,
+    PRESENCE_PREFIX,
+  )) as string[];
+}
+
+const clearRoomPresenceScript = `
+  local roomId = ARGV[1]
+  local prefix = ARGV[2]
+  local userIds = redis.call("ZRANGE", KEYS[1], 0, -1)
+
+  for _, userId in ipairs(userIds) do
+    local activeRoomKey = prefix .. ":user:" .. userId .. ":active-room"
+
+    -- Do not clear a user's pointer if it now names a different room.
+    if redis.call("GET", activeRoomKey) == roomId then
+      redis.call("DEL", activeRoomKey)
+    end
+
+    redis.call("ZREM", KEYS[4], userId)
+  end
+
+  -- Keep chat and agenda-version keys; they are not presence data.
+  redis.call("DEL", KEYS[1], KEYS[2], KEYS[3])
+
+  return userIds
+`;
