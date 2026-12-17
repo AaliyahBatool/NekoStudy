@@ -655,8 +655,24 @@ a {
   text-decoration: none;
 }
 
+.cottage-host-label {
+  margin-left: 0.5rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  color: #fff;
+  background: rgb(255 255 255 / 18%);
+  font-size: 0.75rem;
+}
+
 .cottage-loading {
   display: grid;
   min-height: 100vh;
   place-items: center;
+}
+
+.invite-scene-image {
+  display: block;
+  width: 100%;
+  border-radius: 1rem;
+  object-fit: cover;
 }
