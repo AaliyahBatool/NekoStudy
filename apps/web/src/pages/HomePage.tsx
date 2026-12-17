@@ -1,14 +1,22 @@
+import { useState } from 'react';
 import { Activity, ArrowUpRight, House, LogOut, PanelsTopLeft } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-
-import { copy } from '../copy';
+import { copy, text } from '../copy';
 import { useLogout } from '../features/auth/use-auth';
 import { useScenes } from '../features/scenes/use-scenes';
 import { getHealth } from '../lib/api-client';
+import { CottageCard } from '../components/CottageCard';
+import { CreateCottageModal } from '../components/CreateCottageModal';
+import { useRooms } from '../features/rooms/use-rooms';
+import styles from './HomePage.module.css';
+
+const MAX_OWNED_COTTAGES = 5;
 
 export function HomePage() {
   const navigate = useNavigate();
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [initialSceneId, setInitialSceneId] = useState<string | undefined>();
   const location = useLocation();
   const navigationState = location.state as { notice?: unknown } | null;
   const notice = typeof navigationState?.notice === 'string' ? navigationState.notice : null;
@@ -22,12 +30,21 @@ export function HomePage() {
     retry: 1,
   });
 
+  const rooms = useRooms();
+  const ownedRooms = rooms.data?.rooms.filter((room) => room.isOwner) ?? [];
+  const joinedRooms = rooms.data?.rooms.filter((room) => !room.isOwner) ?? [];
+
   function handleLogout() {
     logoutMutation.mutate(undefined, {
       onSuccess: () => {
         void navigate('/login', { replace: true });
       },
     });
+  }
+
+  function openCreateModal(sceneId?: string) {
+    setInitialSceneId(sceneId);
+    setIsCreateModalOpen(true);
   }
 
   const servicesConnected =
@@ -91,6 +108,18 @@ export function HomePage() {
         </div>
       )}
 
+      {rooms.isPending && <p role="status">{copy.home.loadingRooms}</p>}
+
+      {rooms.isError && (
+        <div className="feedback-card" role="alert">
+          <p>{copy.home.roomsError}</p>
+          <button className="text-button" onClick={() => void rooms.refetch()} type="button">
+            {copy.home.retry}
+            <ArrowUpRight size={15} />
+          </button>
+        </div>
+      )}
+
       <section className="welcome">
         <div>
           <p className="eyebrow">{copy.home.eyebrow.studySpace}</p>
@@ -109,14 +138,34 @@ export function HomePage() {
             <p className="eyebrow">{copy.home.eyebrow.spaces}</p>
             <h2>{copy.home.myRooms}</h2>
           </div>
-          <span className="subtle-label">{copy.home.comingSoon}</span>
+          <button
+            className="text-button"
+            disabled={
+              ownedRooms.length >= MAX_OWNED_COTTAGES ||
+              !scenes.isSuccess ||
+              scenes.data.length === 0
+            }
+            onClick={() => openCreateModal()}
+            type="button"
+          >
+            {text.createRoom}
+          </button>
         </div>
-        <div className="empty-card">
-          <span className="empty-icon">
-            <House size={22} />
-          </span>
-          <p>{copy.home.noRooms}</p>
-        </div>
+
+        {rooms.isSuccess && ownedRooms.length > 0 ? (
+          <div className={styles.cottageGrid}>
+            {ownedRooms.map((room) => (
+              <CottageCard key={room.id} room={room} />
+            ))}
+          </div>
+        ) : rooms.isSuccess ? (
+          <div className="empty-card">
+            <span className="empty-icon">
+              <House size={22} />
+            </span>
+            <p>{copy.home.noRooms}</p>
+          </div>
+        ) : null}
       </section>
 
       <section className="section">
@@ -125,15 +174,35 @@ export function HomePage() {
             <p className="eyebrow">{copy.home.eyebrow.together}</p>
             <h2>{copy.home.joinedRooms}</h2>
           </div>
-          <span className="subtle-label">{copy.home.comingSoon}</span>
         </div>
-        <div className="empty-card">
-          <span className="empty-icon">
-            <PanelsTopLeft size={22} />
-          </span>
-          <p>{copy.home.noJoinedRooms}</p>
-        </div>
+
+        {rooms.isSuccess && joinedRooms.length > 0 ? (
+          <div className={styles.cottageGrid}>
+            {joinedRooms.map((room) => (
+              <CottageCard key={room.id} room={room} />
+            ))}
+          </div>
+        ) : rooms.isSuccess ? (
+          <div className="empty-card">
+            <span className="empty-icon">
+              <PanelsTopLeft size={22} />
+            </span>
+            <p>{copy.home.noJoinedRooms}</p>
+          </div>
+        ) : null}
       </section>
+
+      {isCreateModalOpen && (
+        <CreateCottageModal
+          scenes={scenes.data ?? []}
+          initialSceneId={initialSceneId}
+          onClose={() => setIsCreateModalOpen(false)}
+          onCreated={(roomId) => {
+            setIsCreateModalOpen(false);
+            void navigate('/rooms/' + roomId);
+          }}
+        />
+      )}
 
       <section className="section scene-section">
         <div className="section-heading">
@@ -175,15 +244,21 @@ export function HomePage() {
         {scenes.isSuccess && scenes.data.length > 0 && (
           <div className="scene-grid">
             {scenes.data.map((scene) => (
-              <article className="scene-card" key={scene.id}>
-                <div className="scene-image-wrap">
+              <button
+                aria-label={copy.home.createWithView(scene.name)}
+                className={'scene-card ' + styles.sceneCardButton}
+                key={scene.id}
+                onClick={() => openCreateModal(scene.id)}
+                type="button"
+              >
+                <span className="scene-image-wrap">
                   <img className="scene-image" src={scene.thumbnailUrl} alt="" loading="lazy" />
                   <span className="scene-category">{scene.category}</span>
-                </div>
-                <div className="scene-card-footer">
-                  <h3>{scene.name}</h3>
-                </div>
-              </article>
+                </span>
+                <span className="scene-card-footer">
+                  <span className={styles.sceneName}>{scene.name}</span>
+                </span>
+              </button>
             ))}
           </div>
         )}

@@ -65,6 +65,77 @@ export interface CottageRoom {
   };
 }
 
+export interface CreateRoomInput {
+  name: string;
+  sceneId: string;
+}
+
+export interface RoomInvite {
+  url: string;
+  expiresAt: string;
+}
+
+export interface ActiveRoomInvite {
+  createdAt: string;
+  expiresAt: string;
+}
+
+export function createRoom(input: CreateRoomInput): Promise<{ room: CottageRoom }> {
+  return request<{ room: CottageRoom }>('/api/v1/rooms', {
+    method: 'POST',
+    body: input,
+    csrf: true,
+  });
+}
+
+export function createInvite(roomId: string): Promise<RoomInvite> {
+  return request<RoomInvite>('/api/v1/rooms/' + encodeURIComponent(roomId) + '/invites', {
+    method: 'POST',
+    body: {},
+    csrf: true,
+  });
+}
+
+export async function getActiveInvite(roomId: string): Promise<ActiveRoomInvite | null> {
+  try {
+    return await request<ActiveRoomInvite>(
+      '/api/v1/rooms/' + encodeURIComponent(roomId) + '/invites/active',
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export function revokeInvite(roomId: string): Promise<void> {
+  return request<void>('/api/v1/rooms/' + encodeURIComponent(roomId) + '/invites/active', {
+    method: 'DELETE',
+    csrf: true,
+  });
+}
+
+export function closeRoom(roomId: string): Promise<{ room: CottageRoom }> {
+  return request<{ room: CottageRoom }>('/api/v1/rooms/' + encodeURIComponent(roomId) + '/close', {
+    method: 'POST',
+    body: {},
+    csrf: true,
+  });
+}
+
+export function deleteRoom(roomId: string): Promise<void> {
+  return request<void>('/api/v1/rooms/' + encodeURIComponent(roomId), {
+    method: 'DELETE',
+    csrf: true,
+  });
+}
+
+export function leaveRoom(roomId: string): Promise<void> {
+  return request<void>('/api/v1/rooms/' + encodeURIComponent(roomId) + '/members/me', {
+    method: 'DELETE',
+    csrf: true,
+  });
+}
+
 export function getRoom(roomId: string): Promise<{ room: CottageRoom }> {
   return request<{ room: CottageRoom }>(`/api/v1/rooms/${encodeURIComponent(roomId)}`);
 }
@@ -79,6 +150,10 @@ export function acceptInvite(token: string): Promise<AcceptedInvite> {
     body: {},
     csrf: true,
   });
+}
+
+export function listRooms(): Promise<{ rooms: CottageRoom[] }> {
+  return request<{ rooms: CottageRoom[] }>('/api/v1/rooms');
 }
 
 export class ApiError extends Error {
@@ -101,7 +176,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function request<T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST';
+    method?: 'GET' | 'POST' | 'DELETE';
     body?: unknown;
     csrf?: boolean;
   } = {},

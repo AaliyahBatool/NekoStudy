@@ -121,6 +121,21 @@ function TestHomeRoute() {
 function renderCottagePage(fixtures: Record<string, CottageFixture>, initialRoomId: string) {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+
+    if (url.endsWith('/invites/active')) {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            error: { code: 'NOT_FOUND', message: 'No active invite exists for this cottage.' },
+          }),
+          {
+            status: 404,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      );
+    }
+
     const requestedRoomId = decodeURIComponent(url.split('/').at(-1) ?? '');
     const fixture = fixtures[requestedRoomId];
 
@@ -209,6 +224,15 @@ afterEach(() => {
 });
 
 describe('CottagePage', () => {
+  it('shows door-key controls only to the cottage owner', async () => {
+    const fixture = createFixture();
+    fixture.room.isOwner = false;
+    renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+
+    expect(await screen.findByRole('heading', { name: fixture.room.name })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: copy.home.createDoorKey })).toBeNull();
+  });
+
   it('loads the cottage video and joins with the live snapshot', async () => {
     const fixture = createFixture();
     const { fetchMock, sockets } = renderCottagePage(

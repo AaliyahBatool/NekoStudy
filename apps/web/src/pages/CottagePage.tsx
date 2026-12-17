@@ -5,6 +5,8 @@ import { io, type Socket } from 'socket.io-client';
 
 import type { ClientToServerEvents, RoomSnapshot, ServerToClientEvents } from '@nekostudy/shared';
 import { copy } from '../copy';
+import { CottageActions } from '../components/CottageActions';
+import { DoorKeyPanel } from '../components/DoorKeyPanel';
 import { ApiError, getRoom } from '../lib/api-client';
 
 type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'error';
@@ -193,6 +195,9 @@ export function CottagePage() {
             ))}
           </ul>
         )}
+
+        {room.isOwner && <DoorKeyPanel roomId={room.id} />}
+        <CottageActions roomId={room.id} roomName={room.name} isOwner={room.isOwner} />
       </section>
     </main>
   );
