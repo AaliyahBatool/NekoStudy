@@ -45,6 +45,7 @@ export function CottagePage() {
     const socket = io({
       withCredentials: true,
     }) as Socket<ServerToClientEvents, ClientToServerEvents>;
+    let exitNotice: string | undefined;
 
     socket.on('connect', () => {
       setConnectionStatus('connecting');
@@ -71,6 +72,11 @@ export function CottagePage() {
     });
 
     socket.on('room:snapshot', (nextSnapshot) => {
+      if (nextSnapshot.room.id !== roomId) {
+        void navigate('/rooms/' + nextSnapshot.room.id);
+        return;
+      }
+
       setSnapshot(nextSnapshot);
     });
 
@@ -99,8 +105,20 @@ export function CottagePage() {
       setSnapshot((current) => (current ? { ...current, hostId } : current));
     });
 
-    socket.on('room:left', () => {
-      void navigate('/');
+    const navigateHome = () => {
+      void navigate('/', exitNotice ? { state: { notice: exitNotice } } : undefined);
+    };
+
+    socket.on('room:left', navigateHome);
+
+    socket.on('room:closed', () => {
+      exitNotice = copy.home.cottageClosedNotice;
+      navigateHome();
+    });
+
+    socket.on('room:deleted', () => {
+      exitNotice = copy.home.cottageDeletedNotice;
+      navigateHome();
     });
 
     return () => {
@@ -166,7 +184,12 @@ export function CottagePage() {
         {snapshot && (
           <ul aria-label="Neighbours in this cottage">
             {snapshot.members.map((member) => (
-              <li key={member.userId}>{member.displayName}</li>
+              <li key={member.userId}>
+                <span>{member.displayName}</span>{' '}
+                {snapshot.hostId === member.userId && (
+                  <span className="cottage-host-label">{copy.member.hostLabel}</span>
+                )}
+              </li>
             ))}
           </ul>
         )}

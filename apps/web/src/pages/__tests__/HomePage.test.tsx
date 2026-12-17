@@ -168,4 +168,28 @@ describe('HomePage', () => {
 
     queryClient.clear();
   });
+  it.each([copy.home.cottageClosedNotice, copy.home.cottageDeletedNotice])(
+    'shows a notice passed through router state on Home: %s',
+    async (notice) => {
+      const fetchMock = createDashboardFetchMock();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const queryClient = createQueryClient();
+
+      render(
+        <MemoryRouter initialEntries={[{ pathname: '/', state: { notice } }]}>
+          <QueryClientProvider client={queryClient}>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+            </Routes>
+          </QueryClientProvider>
+        </MemoryRouter>,
+      );
+
+      const noticeElement = await screen.findByText(notice);
+      expect(noticeElement.parentElement?.getAttribute('role')).toBe('status');
+
+      queryClient.clear();
+    },
+  );
 });

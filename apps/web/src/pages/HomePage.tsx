@@ -1,5 +1,5 @@
 import { Activity, ArrowUpRight, House, LogOut, PanelsTopLeft } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
 import { copy } from '../copy';
@@ -9,6 +9,9 @@ import { getHealth } from '../lib/api-client';
 
 export function HomePage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const navigationState = location.state as { notice?: unknown } | null;
+  const notice = typeof navigationState?.notice === 'string' ? navigationState.notice : null;
   const logoutMutation = useLogout();
 
   const scenes = useScenes();
@@ -80,6 +83,12 @@ export function HomePage() {
         <p className="auth-error" role="alert">
           {copy.auth.logoutError}
         </p>
+      )}
+
+      {notice && (
+        <div className="feedback-card" role="status">
+          <p>{notice}</p>
+        </div>
       )}
 
       <section className="welcome">

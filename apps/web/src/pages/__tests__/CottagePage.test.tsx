@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomSnapshot } from '@nekostudy/shared';
 
+import { copy } from '../../copy';
 import { CottagePage } from '../CottagePage';
 
 import { io } from 'socket.io-client';
@@ -16,56 +17,54 @@ vi.mock('socket.io-client', () => ({
   io: ioMock,
 }));
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+type SocketListener = (...args: unknown[]) => void;
 
-describe('CottagePage', () => {
-  it('loads the cottage and uses its scene video as the background', async () => {
-    const roomId = 'cottage-123';
-    const room = {
-      id: roomId,
-      name: 'Rainy Library Cottage',
-      isOwner: true,
-      memberCount: 2,
-      closedAt: null,
-      scene: {
-        name: 'Rainy Library',
-        assetUrl: '/assets/rainy-library.mp4',
-        thumbnailUrl: '/assets/rainy-library.jpg',
-        ambientAudioUrl: null,
-      },
+interface CottageFixture {
+  room: {
+    id: string;
+    name: string;
+    isOwner: boolean;
+    memberCount: number;
+    closedAt: string | null;
+    scene: {
+      name: string;
+      assetUrl: string;
+      thumbnailUrl: string;
+      ambientAudioUrl: string | null;
     };
+  };
+  snapshot: RoomSnapshot;
+}
 
-    const fetchMock = vi.fn((input: RequestInfo | URL) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+const queryClients: QueryClient[] = [];
 
-      if (url === `/api/v1/rooms/${roomId}`) {
-        return new Response(JSON.stringify({ room }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
+function createFixture(
+  roomId = 'cottage-123',
+  name = 'Rainy Library Cottage',
+  sceneName = 'Rainy Library',
+  assetUrl = '/assets/rainy-library.mp4',
+  thumbnailUrl = '/assets/rainy-library.jpg',
+): CottageFixture {
+  const room = {
+    id: roomId,
+    name,
+    isOwner: true,
+    memberCount: 2,
+    closedAt: null,
+    scene: {
+      name: sceneName,
+      assetUrl,
+      thumbnailUrl,
+      ambientAudioUrl: null,
+    },
+  };
 
-      throw new Error(`Unexpected API request: ${url}`);
-    });
-
-    vi.stubGlobal('fetch', fetchMock);
-
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
-
-    let connectListener: (() => void) | undefined;
-
-    const snapshot: RoomSnapshot = {
+  return {
+    room,
+    snapshot: {
       room: {
         id: roomId,
-        name: room.name,
+        name,
         ownerId: 'owner-1',
         sceneId: 'scene-1',
         maxMembers: 50,
@@ -103,64 +102,297 @@ describe('CottagePage', () => {
       agenda: { items: [], version: 0 },
       chat: [],
       serverTime: '2026-01-01T00:02:00.000Z',
-    };
+    },
+  };
+}
 
-    const emitMock = vi.fn<
-      (event: string, payload?: unknown, ack?: (response: unknown) => void) => void
-    >((event, _payload, ack) => {
+function TestHomeRoute() {
+  const location = useLocation();
+  const state = location.state as { notice?: unknown } | null;
+
+  return (
+    <main>
+      <h1>Home</h1>
+      {typeof state?.notice === 'string' && <p role="status">{state.notice}</p>}
+    </main>
+  );
+}
+
+function renderCottagePage(fixtures: Record<string, CottageFixture>, initialRoomId: string) {
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const requestedRoomId = decodeURIComponent(url.split('/').at(-1) ?? '');
+    const fixture = fixtures[requestedRoomId];
+
+    if (!fixture) {
+      throw new Error('Unexpected API request: ' + url);
+    }
+
+    return Promise.resolve(
+      new Response(JSON.stringify({ room: fixture.room }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+  });
+
+  vi.stubGlobal('fetch', fetchMock);
+
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+  queryClients.push(queryClient);
+
+  const sockets: Array<{
+    listeners: Map<string, SocketListener>;
+    emit: ReturnType<typeof vi.fn>;
+    fire: (event: string, payload?: unknown) => void;
+  }> = [];
+
+  ioMock.mockImplementation(() => {
+    const listeners = new Map<string, SocketListener>();
+    const emit = vi.fn((event: string, payload?: unknown, ack?: (response: unknown) => void) => {
       if (event === 'room:join') {
-        ack?.({ ok: true, snapshot });
+        const joinedRoomId = (payload as { roomId: string }).roomId;
+        const fixture = fixtures[joinedRoomId];
+        if (!fixture) throw new Error('Unexpected socket join: ' + joinedRoomId);
+        ack?.({ ok: true, snapshot: fixture.snapshot });
       }
     });
 
     const socket = {
-      on: vi.fn((event: string, listener: () => void) => {
-        if (event === 'connect') connectListener = listener;
+      connected: true,
+      on: vi.fn((event: string, listener: SocketListener) => {
+        listeners.set(event, listener);
       }),
-      emit: emitMock,
+      emit,
       disconnect: vi.fn(),
     };
 
-    vi.mocked(io).mockReturnValue(socket as never);
+    const record = {
+      listeners,
+      emit,
+      fire(event: string, payload?: unknown) {
+        const listener = listeners.get(event);
+        if (!listener) throw new Error('Socket listener was not registered: ' + event);
+        listener(payload);
+      },
+    };
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[`/rooms/${roomId}`]}>
-          <Routes>
-            <Route path="/rooms/:roomId" element={<CottagePage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
+    sockets.push(record);
+    return socket as never;
+  });
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/rooms/' + initialRoomId]}>
+        <Routes>
+          <Route path="/" element={<TestHomeRoute />} />
+          <Route path="/rooms/:roomId" element={<CottagePage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  return { fetchMock, sockets };
+}
+
+afterEach(() => {
+  cleanup();
+  queryClients.forEach((queryClient) => queryClient.clear());
+  queryClients.length = 0;
+  vi.unstubAllGlobals();
+  ioMock.mockReset();
+});
+
+describe('CottagePage', () => {
+  it('loads the cottage video and joins with the live snapshot', async () => {
+    const fixture = createFixture();
+    const { fetchMock, sockets } = renderCottagePage(
+      { [fixture.room.id]: fixture },
+      fixture.room.id,
     );
 
     expect(io).toHaveBeenCalledWith({ withCredentials: true });
+    expect(sockets).toHaveLength(1);
 
-    if (!connectListener) throw new Error('Socket connect handler was not registered');
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
 
-    connectListener();
+    act(() => socket.fire('connect'));
 
     expect(await screen.findByText('2 here · 2 neighbours')).toBeTruthy();
     expect(screen.getByText('Mina')).toBeTruthy();
     expect(screen.getByText('Ari')).toBeTruthy();
 
-    const joinCall = emitMock.mock.calls.find(([event]) => event === 'room:join');
-    expect(joinCall?.[1]).toEqual({ roomId });
+    const joinCall = socket.emit.mock.calls.find(([event]) => event === 'room:join');
+    expect(joinCall?.[1]).toEqual({ roomId: fixture.room.id });
     expect(typeof joinCall?.[2]).toBe('function');
 
-    expect(await screen.findByRole('heading', { name: 'Rainy Library Cottage' })).toBeTruthy();
-
     const video = document.querySelector('video');
-    expect(video?.getAttribute('src')).toBe(room.scene.assetUrl);
-    expect(video?.getAttribute('poster')).toBe(room.scene.thumbnailUrl);
+    expect(video?.getAttribute('src')).toBe(fixture.room.scene.assetUrl);
+    expect(video?.getAttribute('poster')).toBe(fixture.room.scene.thumbnailUrl);
     expect(video?.autoplay).toBe(true);
     expect(video?.muted).toBe(true);
     expect(video?.loop).toBe(true);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/v1/rooms/${roomId}`,
+      '/api/v1/rooms/' + fixture.room.id,
       expect.objectContaining({ method: 'GET' }),
     );
+  });
 
-    queryClient.clear();
+  it('adds a neighbour after presence:joined', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    await screen.findByText('Ari');
+
+    act(() =>
+      socket.fire('presence:joined', {
+        userId: 'user-3',
+        displayName: 'Ren',
+        status: 'focusing',
+        joinedAt: '2026-01-01T00:03:00.000Z',
+      }),
+    );
+
+    expect(screen.getByText('Ren')).toBeTruthy();
+  });
+
+  it('removes a neighbour after presence:left', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    expect(await screen.findByText('Ari')).toBeTruthy();
+
+    act(() => socket.fire('presence:left', { userId: 'user-2' }));
+
+    expect(screen.queryByText('Ari')).toBeNull();
+    expect(screen.getByText('Mina')).toBeTruthy();
+  });
+
+  it('updates the visible host after host:changed', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    expect(await screen.findByText(copy.member.hostLabel)).toBeTruthy();
+    expect(screen.getByText(copy.member.hostLabel).parentElement?.textContent).toBe('Mina Host');
+
+    act(() => socket.fire('host:changed', { roomId: fixture.room.id, hostId: 'user-2' }));
+
+    expect(screen.getByText(copy.member.hostLabel).parentElement?.textContent).toBe('Ari Host');
+  });
+
+  it('navigates Home after room:left', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    await screen.findByRole('heading', { name: fixture.room.name });
+
+    act(() => socket.fire('room:left'));
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy();
+  });
+
+  it.each([
+    ['room:closed', copy.home.cottageClosedNotice],
+    ['room:deleted', copy.home.cottageDeletedNotice],
+  ] as const)('shows a Home notice for %s', async (event, notice) => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    await screen.findByRole('heading', { name: fixture.room.name });
+
+    act(() => {
+      socket.fire(event);
+      socket.fire('room:left');
+    });
+
+    expect(await screen.findByText(notice)).toBeTruthy();
+  });
+
+  it('shows reconnecting on disconnect and updates to the new snapshot on reconnect', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    expect(await screen.findByText('Ari')).toBeTruthy();
+
+    act(() => socket.fire('disconnect'));
+    expect(await screen.findByText('Connection lost. Reconnecting…')).toBeTruthy();
+
+    fixture.snapshot = {
+      ...fixture.snapshot,
+      members: [
+        ...fixture.snapshot.members,
+        {
+          userId: 'user-3',
+          displayName: 'Ren',
+          status: 'focusing',
+          joinedAt: '2026-01-01T00:03:00.000Z',
+        },
+      ],
+    };
+
+    act(() => socket.fire('connect'));
+
+    expect(await screen.findByText('Ren')).toBeTruthy();
+    expect(screen.queryByText('Connection lost. Reconnecting…')).toBeNull();
+    expect(socket.emit.mock.calls.filter(([event]) => event === 'room:join')).toHaveLength(2);
+  });
+
+  it('navigates to a snapshot cottage instead of displaying it in the current cottage', async () => {
+    const cottageA = createFixture(
+      'cottage-a',
+      'Rainy Library Cottage',
+      'Rainy Library',
+      '/assets/rainy-library.mp4',
+    );
+    const cottageB = createFixture(
+      'cottage-b',
+      'Sunroom Cottage',
+      'Sunroom',
+      '/assets/sunroom.mp4',
+      '/assets/sunroom.jpg',
+    );
+    const { sockets } = renderCottagePage(
+      {
+        [cottageA.room.id]: cottageA,
+        [cottageB.room.id]: cottageB,
+      },
+      cottageA.room.id,
+    );
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    expect(await screen.findByRole('heading', { name: cottageA.room.name })).toBeTruthy();
+
+    act(() => socket.fire('room:snapshot', cottageB.snapshot));
+
+    expect(await screen.findByRole('heading', { name: cottageB.room.name })).toBeTruthy();
+    expect(document.querySelector('video')?.getAttribute('src')).toBe(cottageB.room.scene.assetUrl);
+    expect(sockets).toHaveLength(2);
   });
 });

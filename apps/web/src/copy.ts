@@ -18,6 +18,7 @@ export const copy = {
     plural: 'neighbours',
     Singular: 'Neighbour',
     Plural: 'Neighbours',
+    hostLabel: 'Host',
   },
   invite: {
     singular: 'door key',
@@ -75,6 +76,8 @@ export const copy = {
     noRooms: 'Your cottages will appear here.',
     noJoinedRooms: 'Cottages you join will appear here.',
     startHere: 'Choose a window view to get started.',
+    cottageClosedNotice: 'This cottage was closed.',
+    cottageDeletedNotice: 'This cottage was deleted.',
   },
   status: {
     checking: 'Checking services…',
