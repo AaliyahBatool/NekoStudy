@@ -139,7 +139,9 @@ export function HomePage() {
           </div>
           <button
             className="text-button"
-            disabled={ownedRooms.length >= MAX_OWNED_ROOMS}
+            disabled={
+              ownedRooms.length >= MAX_OWNED_ROOMS || !scenes.isSuccess || scenes.data.length === 0
+            }
             onClick={() => openCreateModal()}
             type="button"
           >

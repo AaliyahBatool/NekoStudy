@@ -25,6 +25,9 @@ export function Modal({ title, closeLabel, onClose, children }: ModalProps) {
   return (
     <div
       className={styles.backdrop}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           onClose();
