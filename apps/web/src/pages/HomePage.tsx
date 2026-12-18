@@ -9,9 +9,8 @@ import { getHealth } from '../lib/api-client';
 import { CottageCard } from '../components/CottageCard';
 import { CreateCottageModal } from '../components/CreateCottageModal';
 import { useRooms } from '../features/rooms/use-rooms';
+import { MAX_OWNED_ROOMS } from '@nekostudy/shared';
 import styles from './HomePage.module.css';
-
-const MAX_OWNED_COTTAGES = 5;
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -140,11 +139,7 @@ export function HomePage() {
           </div>
           <button
             className="text-button"
-            disabled={
-              ownedRooms.length >= MAX_OWNED_COTTAGES ||
-              !scenes.isSuccess ||
-              scenes.data.length === 0
-            }
+            disabled={ownedRooms.length >= MAX_OWNED_ROOMS}
             onClick={() => openCreateModal()}
             type="button"
           >

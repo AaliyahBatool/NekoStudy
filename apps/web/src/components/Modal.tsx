@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import styles from './Modal.module.css';
 
 interface ModalProps {
@@ -11,8 +11,12 @@ interface ModalProps {
 export function Modal({ title, closeLabel, onClose, children }: ModalProps) {
   const titleId = useId();
 
+  const dialogRef = useRef<HTMLElement>(null);
+
   useEffect(() => {
     const previousFocus = document.activeElement;
+    dialogRef.current?.focus();
+
     return () => {
       if (previousFocus instanceof HTMLElement) previousFocus.focus();
     };
@@ -21,8 +25,30 @@ export function Modal({ title, closeLabel, onClose, children }: ModalProps) {
   return (
     <div
       className={styles.backdrop}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          onClose();
+          return;
+        }
+
+        if (event.key !== 'Tab') return;
+
+        const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        );
+        const first = focusable?.[0];
+        const last = focusable?.[focusable.length - 1];
+
+        if (!first || !last) {
+          event.preventDefault();
+          dialogRef.current?.focus();
+        } else if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }}
       role="presentation"
     >
@@ -35,6 +61,7 @@ export function Modal({ title, closeLabel, onClose, children }: ModalProps) {
         }}
         role="dialog"
         tabIndex={-1}
+        ref={dialogRef}
       >
         <header className={styles.header}>
           <h2 id={titleId}>{title}</h2>
