@@ -78,10 +78,10 @@ model Room {
   owner         User           @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   scene         Scene          @relation(fields: [sceneId], references: [id], onDelete: Restrict)
   members       RoomMember[]
-  inviteLinks   InviteLink[]
   timer         RoomTimer?
   agendaItems   AgendaItem[]
   studySessions StudySession[]
+  inviteCode String @unique @map("invite_code") @db.VarChar(32)
 
   @@index([ownerId])
   @@map("rooms")
@@ -103,23 +103,6 @@ model RoomMember {
   @@id([roomId, userId])
   @@index([userId])
   @@map("room_members")
-}
-
-// --------------------------------------------------
-// INVITE LINKS
-// --------------------------------------------------
-
-model InviteLink {
-  id        String    @id @default(uuid()) @db.Uuid
-  roomId    String    @map("room_id") @db.Uuid
-  tokenHash String    @unique @map("token_hash")
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
-  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
-
-  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
-
-  @@map("invite_links")
 }
 
 // --------------------------------------------------

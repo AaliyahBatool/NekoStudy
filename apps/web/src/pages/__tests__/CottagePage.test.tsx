@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomSnapshot } from '@nekostudy/shared';
@@ -26,6 +26,7 @@ interface CottageFixture {
     isOwner: boolean;
     memberCount: number;
     closedAt: string | null;
+    inviteUrl?: string;
     scene: {
       name: string;
       assetUrl: string;
@@ -51,6 +52,7 @@ function createFixture(
     isOwner: true,
     memberCount: 2,
     closedAt: null,
+    inviteUrl: 'https://nekostudy.example/invite/room-code-1234567890',
     scene: {
       name: sceneName,
       assetUrl,
@@ -121,20 +123,6 @@ function TestHomeRoute() {
 function renderCottagePage(fixtures: Record<string, CottageFixture>, initialRoomId: string) {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-
-    if (url.endsWith('/invites/active')) {
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            error: { code: 'NOT_FOUND', message: 'No active invite exists for this cottage.' },
-          }),
-          {
-            status: 404,
-            headers: { 'Content-Type': 'application/json' },
-          },
-        ),
-      );
-    }
 
     const requestedRoomId = decodeURIComponent(url.split('/').at(-1) ?? '');
     const fixture = fixtures[requestedRoomId];
@@ -230,9 +218,28 @@ describe('CottagePage', () => {
     renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
 
     expect(await screen.findByRole('heading', { name: fixture.room.name })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: copy.home.createDoorKey })).toBeNull();
+    expect(screen.queryByLabelText(copy.home.doorKeyUrl)).toBeNull();
   });
 
+  it('shows the permanent door key to the owner', async () => {
+    const fixture = createFixture();
+    renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+
+    expect(await screen.findByLabelText(copy.home.doorKeyUrl)).toBeTruthy();
+    expect(screen.getByText(copy.home.doorKeyOpen)).toBeTruthy();
+  });
+
+  it('shows a closed message to an existing non-owner member without connecting a socket', async () => {
+    const fixture = createFixture();
+    fixture.room.isOwner = false;
+    fixture.room.closedAt = '2026-12-18T00:00:00.000Z';
+
+    renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+
+    expect(await screen.findByRole('heading', { name: copy.home.closedCottageTitle })).toBeTruthy();
+    expect(screen.getByRole('link', { name: copy.home.homeButton })).toBeTruthy();
+    expect(io).not.toHaveBeenCalled();
+  });
   it('loads the cottage video and joins with the live snapshot', async () => {
     const fixture = createFixture();
     const { fetchMock, sockets } = renderCottagePage(
@@ -240,9 +247,10 @@ describe('CottagePage', () => {
       fixture.room.id,
     );
 
-    expect(io).toHaveBeenCalledWith({ withCredentials: true });
+    await waitFor(() => expect(io).toHaveBeenCalledWith({ withCredentials: true }));
     expect(sockets).toHaveLength(1);
 
+    await waitFor(() => expect(sockets).toHaveLength(1));
     const socket = sockets[0];
     if (!socket) throw new Error('Socket was not created');
 
@@ -272,6 +280,7 @@ describe('CottagePage', () => {
   it('adds a neighbour after presence:joined', async () => {
     const fixture = createFixture();
     const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
     const socket = sockets[0];
     if (!socket) throw new Error('Socket was not created');
 
@@ -293,6 +302,7 @@ describe('CottagePage', () => {
   it('removes a neighbour after presence:left', async () => {
     const fixture = createFixture();
     const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
     const socket = sockets[0];
     if (!socket) throw new Error('Socket was not created');
 
@@ -308,6 +318,7 @@ describe('CottagePage', () => {
   it('updates the visible host after host:changed', async () => {
     const fixture = createFixture();
     const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
     const socket = sockets[0];
     if (!socket) throw new Error('Socket was not created');
 
@@ -323,6 +334,7 @@ describe('CottagePage', () => {
   it('navigates Home after room:left', async () => {
     const fixture = createFixture();
     const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
     const socket = sockets[0];
     if (!socket) throw new Error('Socket was not created');
 
@@ -340,6 +352,7 @@ describe('CottagePage', () => {
   ] as const)('shows a Home notice for %s', async (event, notice) => {
     const fixture = createFixture();
     const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
     const socket = sockets[0];
     if (!socket) throw new Error('Socket was not created');
 
@@ -357,6 +370,7 @@ describe('CottagePage', () => {
   it('shows reconnecting on disconnect and updates to the new snapshot on reconnect', async () => {
     const fixture = createFixture();
     const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
     const socket = sockets[0];
     if (!socket) throw new Error('Socket was not created');
 
@@ -407,6 +421,7 @@ describe('CottagePage', () => {
       },
       cottageA.room.id,
     );
+    await waitFor(() => expect(sockets).toHaveLength(1));
     const socket = sockets[0];
     if (!socket) throw new Error('Socket was not created');
 

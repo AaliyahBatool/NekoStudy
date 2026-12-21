@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client.js';
 
 import { DEFAULT_SCENE_ID } from '../../constants/auth.js';
@@ -73,6 +74,7 @@ export async function signup(input: SignupInput, metadata: SessionMetadata) {
           ownerId: createdUser.id,
           sceneId: DEFAULT_SCENE_ID,
           name: 'My Cottage',
+          inviteCode: randomBytes(18).toString('base64url'),
         },
         select: { id: true },
       });

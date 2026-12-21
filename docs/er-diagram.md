@@ -7,7 +7,6 @@ erDiagram
     USERS ||--o{ ROOMS : owns
     USERS ||--o{ ROOM_MEMBERS : has
     ROOMS ||--o{ ROOM_MEMBERS : has
-    ROOMS ||--o{ INVITE_LINKS : has
     ROOMS ||--|| ROOM_TIMERS : has
     ROOMS ||--o{ AGENDA_ITEMS : has
     SCENES ||--o{ ROOMS : themes
@@ -51,20 +50,13 @@ erDiagram
         int cycles_before_long "default 4"
         timestamptz created_at
         timestamptz closed_at "null while open"
+        string invite_code UK "permanent random door key"
     }
     ROOM_MEMBERS {
         uuid room_id PK, FK "ON DELETE CASCADE"
         uuid user_id PK, FK
         timestamptz joined_at
         timestamptz banned_at "null unless removed"
-    }
-    INVITE_LINKS {
-        uuid id PK
-        uuid room_id FK "ON DELETE CASCADE"
-        string token_hash UK "hash, not raw token"
-        timestamptz created_at
-        timestamptz expires_at
-        timestamptz revoked_at
     }
     ROOM_TIMERS {
         uuid room_id PK, FK "ON DELETE CASCADE"
@@ -112,10 +104,10 @@ erDiagram
 1. **Timer = timestamps.** Remaining = `duration - (now - started_at) - accumulated pauses`. Late joiners, refreshes and second devices all compute the same answer. `version` stops an old update from overwriting a newer one after a reconnect.
 2. **Timer writes are cheap and rare.** Only state _changes_ (start, pause, reset, skip) are written, never per-second ticks.
 3. **Study sessions are written per member** when a focus block completes while they were present. Stats and streaks are computed from this table with the user's timezone; no streak column.
-4. **Delete rules:** room deletion cascades to members, invites, timer, agenda. Sessions survive with `room_id = null`.
+4. **Delete rules:** room deletion cascades to members, timer, and agenda. Sessions survive with `room_id = null`.
 5. **Member cap (50)** must be enforced in a transaction, because two people can join at the same instant.
 6. **Room closure is explicit.** `ROOMS.closed_at` is nullable. A null value means the room is open; a timestamp means it is closed. Non-owners cannot join a closed room, while the owner retains access. Closing a room is distinct from deleting it. The close and reopen workflows must maintain this field consistently.
-7. **Indexes to add:** `STUDY_SESSIONS (user_id, started_at)`, `AGENDA_ITEMS (room_id, position)`, `INVITE_LINKS (token_hash)`, `ROOMS (owner_id)`, `ROOM_MEMBERS (user_id)` (to list the rooms I belong to).
+7. **Indexes to add:** STUDY_SESSIONS (user_id, started_at), AGENDA_ITEMS (room_id, position), ROOMS (owner_id), ROOM_MEMBERS (user_id) (to list the rooms I belong to).
 8. **The active room is not in the database.** Which room a user is currently in lives in Redis presence (`userId -> activeRoomId`). Joining a second room removes the first. This also stops one focus block being credited in two rooms.
 9. **Room limit (5 per owner)** must be checked inside a transaction when creating a room, because two creates can race.
 10. **Idle timer rule.** A new room's `ROOM_TIMERS` row is created with `mode = idle`, `started_at = null`, `duration_ms = null`, `accumulated_ms = 0`, `cycle_count = 0`, `version = 0`. `started_at` and `duration_ms` are set on the first `start` and are both null again after `reset` back to idle. `timerService` must treat `mode = idle` as "no remaining time to compute" and never read `started_at` in that state.

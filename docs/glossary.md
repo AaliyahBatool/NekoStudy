@@ -2,13 +2,13 @@
 
 NekoStudy uses a friendly study-space vocabulary in user-facing text.
 
-| Technical concept | UI wording  |
-| ----------------- | ----------- |
-| room              | cottage     |
-| member            | neighbour   |
-| invite link       | door key    |
-| scene             | window view |
-| break             | tea break   |
+| Technical concept | UI wording         |
+| ----------------- | ------------------ |
+| room              | cottage            |
+| member            | neighbour          |
+| invite link       | permanent door key |
+| scene             | window view        |
+| break             | tea break          |
 
 ## Implementation rules
 

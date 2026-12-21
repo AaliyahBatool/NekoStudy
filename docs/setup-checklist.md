@@ -86,7 +86,7 @@ server.ts                 # starts HTTP + Socket.IO
 - [ ] Express app with: JSON body limit, `helmet`, CORS locked to `CLIENT_ORIGIN` with credentials, request ID, request logging
 - [ ] **One error handler** that returns the standard error shape from the REST spec (`{ error: { code, message, details } }`). Define error classes with codes in `lib/errors.ts`.
 - [ ] `GET /api/v1/health` returns `{ status: "ok" }` and checks DB and Redis
-- [ ] Database: set up the ORM and create the **first migration** from `er-diagram.md` (users, user_settings, scenes, rooms, room_members, invite_links, room_timers, agenda_items, study_sessions, notes). Add the indexes listed in the ER doc.
+- [ ] Database: set up the ORM and create the **first migration** from `er-diagram.md` (users, user_settings, scenes, rooms, room_members, room_timers, agenda_items, study_sessions, notes). Add the indexes listed in the ER doc.
 - [ ] Seed script with 3 to 5 scenes (placeholder thumbnails are fine)
 - [ ] Socket.IO attached to the same HTTP server; **handshake auth middleware** that rejects connections without a valid token. No real events yet.
 - [ ] Graceful shutdown (close HTTP, sockets, DB, Redis on SIGTERM)

@@ -42,7 +42,7 @@ export function CottagePage() {
   }, []);
 
   useEffect(() => {
-    if (!roomId) return;
+    if (!roomId || roomQuery.data?.room.closedAt !== null) return;
 
     const socket = io({
       withCredentials: true,
@@ -130,7 +130,7 @@ export function CottagePage() {
 
       socket.disconnect();
     };
-  }, [navigate, roomId]);
+  }, [navigate, roomId, roomQuery.data?.room.closedAt]);
 
   if (roomQuery.isPending) {
     return (
@@ -152,6 +152,20 @@ export function CottagePage() {
   }
 
   const { room } = roomQuery.data;
+  if (room.closedAt && !room.isOwner) {
+    return (
+      <main className="cottage-loading">
+        <section aria-labelledby="closed-cottage-title">
+          <p className="eyebrow">{room.name}</p>
+          <h1 id="closed-cottage-title">{copy.home.closedCottageTitle}</h1>
+          <p>{copy.home.closedCottageDescription}</p>
+          <Link className="text-button" to="/">
+            {copy.home.homeButton}
+          </Link>
+        </section>
+      </main>
+    );
+  }
   const memberCount = snapshot
     ? `${snapshot.members.length} here · ${room.memberCount} ${copy.member.plural}`
     : `${room.memberCount} ${copy.member.plural}`;
@@ -179,9 +193,15 @@ export function CottagePage() {
         <h1>{room.name}</h1>
         <p>{memberCount}</p>
 
-        {connectionStatus === 'connecting' && <p role="status">Connecting to cottage…</p>}
-        {connectionStatus === 'reconnecting' && <p role="status">Connection lost. Reconnecting…</p>}
-        {connectionStatus === 'error' && socketError && <p role="alert">{socketError}</p>}
+        {!room.closedAt && connectionStatus === 'connecting' && (
+          <p role="status">Connecting to cottage…</p>
+        )}
+        {!room.closedAt && connectionStatus === 'reconnecting' && (
+          <p role="status">Connection lost. Reconnecting…</p>
+        )}
+        {!room.closedAt && connectionStatus === 'error' && socketError && (
+          <p role="alert">{socketError}</p>
+        )}
 
         {snapshot && (
           <ul aria-label="Neighbours in this cottage">
@@ -196,8 +216,15 @@ export function CottagePage() {
           </ul>
         )}
 
-        {room.isOwner && <DoorKeyPanel roomId={room.id} />}
-        <CottageActions roomId={room.id} roomName={room.name} isOwner={room.isOwner} />
+        {room.isOwner && room.inviteUrl && (
+          <DoorKeyPanel inviteUrl={room.inviteUrl} closedAt={room.closedAt} />
+        )}
+        <CottageActions
+          roomId={room.id}
+          roomName={room.name}
+          isOwner={room.isOwner}
+          closedAt={room.closedAt}
+        />
       </section>
     </main>
   );

@@ -79,9 +79,3 @@ export const limitInviteAccept: RequestHandler = createRateLimiter(
   60,
   (req) => `invite-accept:${req.userId ?? 'anonymous'}`,
 );
-
-export const limitInviteCreation: RequestHandler = createRateLimiter(
-  10,
-  60 * 60,
-  (req) => `invite-create:${req.userId ?? 'anonymous'}`,
-);

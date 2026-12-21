@@ -13,7 +13,7 @@
 
 **Decision:** Option 3.
 
-- **Test-first** for: timer service (with an injected clock), host derivation, stats and streaks (time zones, DST), invite token states, the 5-rooms-per-owner limit and the 50-member cap under concurrency.
+- **Test-first** for: timer service (with an injected clock), host derivation, stats and streaks (time zones, DST), permanent invite preview and acceptance states, the 5-rooms-per-owner limit and the 50-member cap under concurrency.
 - **Tests alongside** the code for glue: routes, controllers, schemas, socket handlers.
 - **Unit tests** (Vitest) for pure logic. Time is injected (a `Clock`, or Vitest fake timers), never read directly in logic under test.
 - **Integration tests** run against **real Postgres and real Redis**, not mocks (a separate `nekostudy_test` database, migrations applied once, tables truncated between tests). HTTP tests use `supertest`; socket tests use `socket.io-client`.

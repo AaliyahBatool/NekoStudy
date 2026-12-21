@@ -1,50 +1,42 @@
-import { createHash } from 'node:crypto';
-
 import { prisma } from '../../lib/db.js';
 import { AppError } from '../../lib/errors.js';
 import { resolveAssetUrl } from '../scenes/scene-service.js';
 import { acquireRoomLock } from '../rooms/room-lock.js';
 
-export async function acceptInvite(token: string, userId: string): Promise<{ roomId: string }> {
-  const tokenHash = createHash('sha256').update(token).digest('hex');
-
+export async function acceptInvite(code: string, userId: string): Promise<{ roomId: string }> {
   return prisma.$transaction(async (tx) => {
-    const inviteRef = await tx.inviteLink.findUnique({
-      where: { tokenHash },
-      select: { roomId: true },
+    const initialRoom = await tx.room.findUnique({
+      where: { inviteCode: code },
+      select: { id: true },
     });
 
-    if (!inviteRef) {
+    if (!initialRoom) {
       throw new AppError('INVITE_INVALID', 410, 'This invite link is invalid.');
     }
 
-    await acquireRoomLock(tx, inviteRef.roomId);
+    await acquireRoomLock(tx, initialRoom.id);
 
-    const invite = await tx.inviteLink.findUnique({
-      where: { tokenHash },
+    const room = await tx.room.findUnique({
+      where: { inviteCode: code },
       select: {
-        expiresAt: true,
-        revokedAt: true,
-        room: {
-          select: {
-            id: true,
-            closedAt: true,
-            maxMembers: true,
-          },
-        },
+        id: true,
+        closedAt: true,
+        maxMembers: true,
       },
     });
 
-    const now = new Date();
-
-    if (!invite || invite.revokedAt || invite.expiresAt <= now || invite.room.closedAt) {
+    if (!room) {
       throw new AppError('INVITE_INVALID', 410, 'This invite link is invalid.');
+    }
+
+    if (room.closedAt) {
+      throw new AppError('ROOM_CLOSED', 409, 'This cottage is closed.');
     }
 
     const membership = await tx.roomMember.findUnique({
       where: {
         roomId_userId: {
-          roomId: invite.room.id,
+          roomId: room.id,
           userId,
         },
       },
@@ -56,77 +48,60 @@ export async function acceptInvite(token: string, userId: string): Promise<{ roo
     }
 
     if (membership) {
-      return { roomId: invite.room.id };
+      return { roomId: room.id };
     }
 
     const memberCount = await tx.roomMember.count({
       where: {
-        roomId: invite.room.id,
+        roomId: room.id,
         bannedAt: null,
       },
     });
 
-    if (memberCount >= invite.room.maxMembers) {
+    if (memberCount >= room.maxMembers) {
       throw new AppError('ROOM_FULL', 409, 'This cottage has reached its member limit.');
     }
 
     await tx.roomMember.create({
       data: {
-        roomId: invite.room.id,
+        roomId: room.id,
         userId,
       },
     });
 
-    return { roomId: invite.room.id };
+    return { roomId: room.id };
   });
 }
 
-export async function getInvitePreview(token: string) {
-  const tokenHash = createHash('sha256').update(token).digest('hex');
-
-  const invite = await prisma.inviteLink.findUnique({
-    where: { tokenHash },
+export async function getInvitePreview(code: string) {
+  const room = await prisma.room.findUnique({
+    where: { inviteCode: code },
     select: {
-      expiresAt: true,
-      revokedAt: true,
-      room: {
-        select: {
-          id: true,
-          name: true,
-          closedAt: true,
-          maxMembers: true,
-          owner: {
-            select: { displayName: true },
-          },
-          scene: {
-            select: { thumbnailKey: true },
-          },
-        },
+      id: true,
+      name: true,
+      closedAt: true,
+      maxMembers: true,
+      owner: {
+        select: { displayName: true },
+      },
+      scene: {
+        select: { thumbnailKey: true },
       },
     },
   });
 
-  if (!invite) {
+  if (!room) {
     throw new AppError('INVITE_INVALID', 410, 'This invite link is invalid.');
   }
 
-  const { room } = invite;
   const memberCount = await prisma.roomMember.count({
     where: {
       roomId: room.id,
       bannedAt: null,
     },
   });
-  const now = new Date();
 
-  const state =
-    invite.revokedAt || room.closedAt
-      ? 'revoked'
-      : invite.expiresAt <= now
-        ? 'expired'
-        : memberCount >= room.maxMembers
-          ? 'full'
-          : 'valid';
+  const state = room.closedAt ? 'closed' : memberCount >= room.maxMembers ? 'full' : 'valid';
 
   return {
     state,

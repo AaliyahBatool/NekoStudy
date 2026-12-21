@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { text } from '../copy';
+import { copy, text } from '../copy';
 import type { CottageRoom } from '../lib/api-client';
 import styles from './CottageCard.module.css';
 
@@ -10,6 +10,9 @@ export function CottageCard({ room }: { room: CottageRoom }) {
       <span className={styles.details}>
         <span className={styles.name}>{room.name}</span>
         <span className={styles.memberCount}>{text.cottageMemberCount(room.memberCount)}</span>
+        {room.closedAt && (
+          <span className={styles.closedBadge}>{copy.home.closedCottageBadge}</span>
+        )}
       </span>
     </Link>
   );

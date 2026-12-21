@@ -75,12 +75,12 @@ No deadlines: milestones are ordered, not dated. Each milestone ends in a workin
 
 ### Invite and membership
 
-- [ ] The owner can generate, regenerate and revoke an invite link from inside the room
+- [ ] Each cottage has one permanent door key that the owner can copy from the room response
 - [ ] A user can be a member of many rooms (their own plus invited ones), but active in only one
 - [ ] A member can leave at any time
-- [ ] The host can remove a member (removed members cannot rejoin via the old link)
+- [ ] The host can remove a member; banned members cannot rejoin through the permanent door key
 - [ ] A user with no access sees a clear "no access" screen
-- [ ] The owner can close the room: members are removed and the invite link is revoked, but the room, scene, durations and agenda stay; making a new link reopens it
+- [ ] The owner can close the cottage: memberships and setup stay, joining through the permanent door key is disabled, live presence is cleared, and the timer stops; reopening restores the same key
 - [ ] The owner can delete the room (with confirmation): everything in it is removed, study history is kept
 
 ### Presence and roles
@@ -125,36 +125,36 @@ No deadlines: milestones are ordered, not dated. Each milestone ends in a workin
 
 - A user can own up to 5 rooms; signup creates a first default room; a user may have zero after deleting them
 - A user can be a member of many rooms but active in only one at a time (enforced server-side through presence)
-- Closing a room removes members except the owner and revokes the link but keeps the room
-- Deleting a room deletes members, links, timer and agenda; study sessions are kept with `room_id` set to null
+- Closing a room preserves memberships and its permanent door key; closed cottages cannot be joined
+- Deleting a room deletes members, its permanent door key, timer and agenda; study sessions are kept with room_id set to null
 - Chat is not stored in the database
 
 ### 4.2 Host handoff
 
 - Owner always keeps ownership
 - Host is **derived from presence**, not stored: owner if present, otherwise the earliest-joined present member
-- Host powers: scene control, timer control, agenda, kick. Owner-only powers: close room, delete room, manage invite link
+- Host powers: scene control, timer control, agenda, kick. Owner-only powers: close, reopen, and delete cottage
 - Edge cases to specify before coding: owner returns mid-block; two members join at the same moment; host disconnects during a sprint
 
 ---
 
 ## 5. Non-Functional Requirements
 
-| Area              | Requirement                                                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Capacity          | Max 50 members per room (configurable; realistic target is much smaller)                                                       |
-| Rooms per user    | Max 5 owned rooms; active in one room at a time                                                                                |
-| Chat              | Last 100 messages per room, 500 chars max, expires after ~3 h, stored in Redis                                                 |
-| Latency           | Presence, scene, timer and chat updates visible to others within ~1-2 s                                                        |
-| Timer correctness | Server-authoritative timestamps; clients derive remaining time and correct for clock offset; drift under ~1 s                  |
-| Resilience        | Client auto-reconnects and re-syncs presence, timer, agenda and chat after a dropped connection                                |
-| Security          | Invite tokens are long, random, stored hashed, revocable; every socket event is authenticated and authorized per room and role |
-| Abuse control     | Rate limits on chat, joins, invite generation                                                                                  |
-| Privacy           | Rooms are invite-only; chat is ephemeral; passwords hashed; minimal personal data                                              |
-| Streak logic      | Based on the user's timezone; a day counts if focus time >= a threshold (decide)                                               |
-| Accessibility     | Keyboard-usable controls; audio off by default; respects reduced-motion                                                        |
-| Performance       | Load test with 50 concurrent users in one room and several rooms; record the results                                           |
-| Licensing         | All scenes, audio and fonts are original or licensed (CC0 / royalty-free); keep a LICENSES note                                |
+| Area              | Requirement                                                                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capacity          | Max 50 members per room (configurable; realistic target is much smaller)                                                                             |
+| Rooms per user    | Max 5 owned rooms; active in one room at a time                                                                                                      |
+| Chat              | Last 100 messages per room, 500 chars max, expires after ~3 h, stored in Redis                                                                       |
+| Latency           | Presence, scene, timer and chat updates visible to others within ~1-2 s                                                                              |
+| Timer correctness | Server-authoritative timestamps; clients derive remaining time and correct for clock offset; drift under ~1 s                                        |
+| Resilience        | Client auto-reconnects and re-syncs presence, timer, agenda and chat after a dropped connection                                                      |
+| Security          | Permanent invite codes are unique and random; cottage closure disables joining; every socket event is authenticated and authorized per room and role |
+| Abuse control     | Rate limits on chat, joins, invite preview, and invite acceptance                                                                                    |
+| Privacy           | Rooms are invite-only; chat is ephemeral; passwords hashed; minimal personal data                                                                    |
+| Streak logic      | Based on the user's timezone; a day counts if focus time >= a threshold (decide)                                                                     |
+| Accessibility     | Keyboard-usable controls; audio off by default; respects reduced-motion                                                                              |
+| Performance       | Load test with 50 concurrent users in one room and several rooms; record the results                                                                 |
+| Licensing         | All scenes, audio and fonts are original or licensed (CC0 / royalty-free); keep a LICENSES note                                                      |
 
 ---
 

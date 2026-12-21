@@ -1,7 +1,12 @@
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { copy } from '../copy';
-import { useCloseRoom, useDeleteRoom, useLeaveRoom } from '../features/rooms/use-room-lifecycle';
+import {
+  useCloseRoom,
+  useDeleteRoom,
+  useLeaveRoom,
+  useReopenRoom,
+} from '../features/rooms/use-room-lifecycle';
 import { Modal } from './Modal';
 import styles from './CottageActions.module.css';
 
@@ -11,9 +16,10 @@ interface CottageActionsProps {
   roomId: string;
   roomName: string;
   isOwner: boolean;
+  closedAt: string | null;
 }
 
-export function CottageActions({ roomId, roomName, isOwner }: CottageActionsProps) {
+export function CottageActions({ roomId, roomName, isOwner, closedAt }: CottageActionsProps) {
   const navigate = useNavigate();
   const [action, setAction] = useState<CottageAction | null>(null);
   const [typedRoomName, setTypedRoomName] = useState('');
@@ -21,19 +27,27 @@ export function CottageActions({ roomId, roomName, isOwner }: CottageActionsProp
   const closeMutation = useCloseRoom(roomId);
   const deleteMutation = useDeleteRoom(roomId);
   const leaveMutation = useLeaveRoom(roomId);
-  const isPending = closeMutation.isPending || deleteMutation.isPending || leaveMutation.isPending;
+  const reopenMutation = useReopenRoom(roomId);
+  const isPending =
+    closeMutation.isPending ||
+    deleteMutation.isPending ||
+    leaveMutation.isPending ||
+    reopenMutation.isPending;
   const errorMessage = closeMutation.isError
     ? copy.home.closeCottageError
     : deleteMutation.isError
       ? copy.home.deleteCottageError
       : leaveMutation.isError
         ? copy.home.leaveCottageError
-        : null;
+        : reopenMutation.isError
+          ? copy.home.reopenCottageError
+          : null;
 
   function openConfirmation(nextAction: CottageAction) {
     closeMutation.reset();
     deleteMutation.reset();
     leaveMutation.reset();
+    reopenMutation.reset();
     setTypedRoomName('');
     setAction(nextAction);
   }
@@ -79,13 +93,24 @@ export function CottageActions({ roomId, roomName, isOwner }: CottageActionsProp
         <div className={styles.actions}>
           {isOwner ? (
             <>
-              <button
-                className="text-button"
-                onClick={() => openConfirmation('close')}
-                type="button"
-              >
-                {copy.home.closeCottage}
-              </button>
+              {closedAt ? (
+                <button
+                  className="text-button"
+                  disabled={reopenMutation.isPending}
+                  onClick={() => reopenMutation.mutate()}
+                  type="button"
+                >
+                  {reopenMutation.isPending ? copy.home.reopeningCottage : copy.home.reopenCottage}
+                </button>
+              ) : (
+                <button
+                  className="text-button"
+                  onClick={() => openConfirmation('close')}
+                  type="button"
+                >
+                  {copy.home.closeCottage}
+                </button>
+              )}
               <button
                 className={styles.deleteButton}
                 onClick={() => openConfirmation('delete')}
@@ -100,6 +125,7 @@ export function CottageActions({ roomId, roomName, isOwner }: CottageActionsProp
             </button>
           )}
         </div>
+        {errorMessage && !action && <p role="alert">{errorMessage}</p>}
       </section>
 
       {action && (

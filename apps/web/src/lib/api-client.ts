@@ -40,7 +40,7 @@ export interface LoginInput {
 }
 
 export interface InvitePreview {
-  state: 'valid' | 'revoked' | 'expired' | 'full';
+  state: 'valid' | 'closed' | 'full';
   roomName: string;
   ownerName: string;
   sceneThumbnailUrl: string;
@@ -57,6 +57,7 @@ export interface CottageRoom {
   isOwner: boolean;
   memberCount: number;
   closedAt: string | null;
+  inviteUrl?: string;
   scene: {
     name: string;
     assetUrl: string;
@@ -70,46 +71,10 @@ export interface CreateRoomInput {
   sceneId: string;
 }
 
-export interface RoomInvite {
-  url: string;
-  expiresAt: string;
-}
-
-export interface ActiveRoomInvite {
-  createdAt: string;
-  expiresAt: string;
-}
-
 export function createRoom(input: CreateRoomInput): Promise<{ room: CottageRoom }> {
   return request<{ room: CottageRoom }>('/api/v1/rooms', {
     method: 'POST',
     body: input,
-    csrf: true,
-  });
-}
-
-export function createInvite(roomId: string): Promise<RoomInvite> {
-  return request<RoomInvite>('/api/v1/rooms/' + encodeURIComponent(roomId) + '/invites', {
-    method: 'POST',
-    body: {},
-    csrf: true,
-  });
-}
-
-export async function getActiveInvite(roomId: string): Promise<ActiveRoomInvite | null> {
-  try {
-    return await request<ActiveRoomInvite>(
-      '/api/v1/rooms/' + encodeURIComponent(roomId) + '/invites/active',
-    );
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return null;
-    throw error;
-  }
-}
-
-export function revokeInvite(roomId: string): Promise<void> {
-  return request<void>('/api/v1/rooms/' + encodeURIComponent(roomId) + '/invites/active', {
-    method: 'DELETE',
     csrf: true,
   });
 }
@@ -122,6 +87,13 @@ export function closeRoom(roomId: string): Promise<{ room: CottageRoom }> {
   });
 }
 
+export function reopenRoom(roomId: string): Promise<{ room: CottageRoom }> {
+  return request<{ room: CottageRoom }>('/api/v1/rooms/' + encodeURIComponent(roomId) + '/reopen', {
+    method: 'POST',
+    body: {},
+    csrf: true,
+  });
+}
 export function deleteRoom(roomId: string): Promise<void> {
   return request<void>('/api/v1/rooms/' + encodeURIComponent(roomId), {
     method: 'DELETE',
@@ -140,18 +112,17 @@ export function getRoom(roomId: string): Promise<{ room: CottageRoom }> {
   return request<{ room: CottageRoom }>(`/api/v1/rooms/${encodeURIComponent(roomId)}`);
 }
 
-export function getInvitePreview(token: string): Promise<InvitePreview> {
-  return request<InvitePreview>(`/api/v1/invites/${encodeURIComponent(token)}`);
+export function getInvitePreview(code: string): Promise<InvitePreview> {
+  return request<InvitePreview>('/api/v1/invites/' + encodeURIComponent(code));
 }
 
-export function acceptInvite(token: string): Promise<AcceptedInvite> {
-  return request<AcceptedInvite>(`/api/v1/invites/${encodeURIComponent(token)}/accept`, {
+export function acceptInvite(code: string): Promise<AcceptedInvite> {
+  return request<AcceptedInvite>('/api/v1/invites/' + encodeURIComponent(code) + '/accept', {
     method: 'POST',
     body: {},
     csrf: true,
   });
 }
-
 export function listRooms(): Promise<{ rooms: CottageRoom[] }> {
   return request<{ rooms: CottageRoom[] }>('/api/v1/rooms');
 }

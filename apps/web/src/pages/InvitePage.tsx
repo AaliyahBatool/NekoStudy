@@ -6,20 +6,20 @@ import { useAuth } from '../features/auth/use-auth';
 import { acceptInvite, ApiError, getInvitePreview } from '../lib/api-client';
 
 export function InvitePage() {
-  const { token = '' } = useParams();
+  const { code = '' } = useParams();
   const location = useLocation();
   const auth = useAuth();
 
   const preview = useQuery({
-    queryKey: ['invite-preview', token],
-    queryFn: () => getInvitePreview(token),
-    enabled: token.length > 0,
+    queryKey: ['invite-preview', code],
+    queryFn: () => getInvitePreview(code),
+    enabled: code.length > 0,
     retry: false,
   });
   const navigate = useNavigate();
 
   const acceptMutation = useMutation({
-    mutationFn: () => acceptInvite(token),
+    mutationFn: () => acceptInvite(code),
     onSuccess: ({ roomId }) => {
       void navigate(`/rooms/${roomId}`, { replace: true });
     },
@@ -59,11 +59,7 @@ export function InvitePage() {
 
             {preview.data.state !== 'valid' && (
               <p role="alert">
-                {preview.data.state === 'revoked'
-                  ? copy.invite.revoked
-                  : preview.data.state === 'expired'
-                    ? copy.invite.expired
-                    : copy.invite.full}
+                {preview.data.state === 'closed' ? copy.invite.closed : copy.invite.full}
               </p>
             )}
 
