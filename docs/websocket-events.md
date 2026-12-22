@@ -200,7 +200,7 @@ sequenceDiagram
     S->>R: register socket (cancels any disconnect deadline)
     C->>S: time:sync
     S-->>C: ack { clientSentAt, serverTime }
-    C->>S: POST /invites/:token/accept (REST)
+    C->>S: POST /invites/:code/accept (REST)
     S-->>C: { roomId }
     C->>S: room:join { roomId }
     S->>S: take per-user lock, validate payload
