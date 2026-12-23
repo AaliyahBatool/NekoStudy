@@ -145,17 +145,17 @@ Chat history is delivered inside the `room:join` ack snapshot. There is no separ
 
 ## 9. Moderation and errors
 
-| Event           | Dir      | Payload                    | Notes                                                                                                                                                                                                                                                                                        |
-| --------------- | -------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `member:kick`   | C→S      | `{ userId }`               | Host only. Cannot kick the owner. Sets `banned_at`.                                                                                                                                                                                                                                          |
-| `member:kicked` | S→target | `{ roomId }`               | Target is removed from the channel and returned to the dashboard.                                                                                                                                                                                                                            |
-| `room:close`    | C→S      | `{}`                       | Owner only. Closes the cottage, keeps all memberships, revokes active invites, and stops the timer. Creating a new invite reopens it. After the database commit, broadcast `room:closed`, then remove active sockets from the channel. Room, scene, durations, memberships, and agenda stay. |
-| `room:delete`   | C→S      | `{}`                       | Owner only. Cascade delete in one transaction. After commit: broadcast `room:deleted`, then remove the sockets from the channel (rule 9).                                                                                                                                                    |
-| `error`         | S→C      | `{ code, message, event }` | For problems outside an ack.                                                                                                                                                                                                                                                                 |
+| Event           | Dir      | Payload                    | Notes                                                                                                                                                                                                                  |
+| --------------- | -------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `member:kick`   | C→S      | `{ userId }`               | Host only. Cannot kick the owner. Sets `banned_at`.                                                                                                                                                                    |
+| `member:kicked` | S→target | `{ roomId }`               | Target is removed from the channel and returned to the dashboard.                                                                                                                                                      |
+| room:close      | C→S      | {}                         | Owner only. Closes the cottage, keeps memberships and the permanent door key, disables joining through the key, and stops the timer. After commit, broadcast room:closed, then remove active sockets from the channel. |
+| `room:delete`   | C→S      | `{}`                       | Owner only. Cascade delete in one transaction. After commit: broadcast `room:deleted`, then remove the sockets from the channel (rule 9).                                                                              |
+| `error`         | S→C      | `{ code, message, event }` | For problems outside an ack.                                                                                                                                                                                           |
 
 **Error codes:** see section 1.
 
-Invite link create / regenerate / revoke are REST endpoints, not socket events.
+Invite preview and acceptance use REST. The permanent door key is created with the cottage; close and reopen are REST room lifecycle actions.
 
 ## 10. Behaviour rules (decide once, implement everywhere)
 
@@ -200,7 +200,7 @@ sequenceDiagram
     S->>R: register socket (cancels any disconnect deadline)
     C->>S: time:sync
     S-->>C: ack { clientSentAt, serverTime }
-    C->>S: POST /invites/:token/accept (REST)
+    C->>S: POST /invites/:code/accept (REST)
     S-->>C: { roomId }
     C->>S: room:join { roomId }
     S->>S: take per-user lock, validate payload

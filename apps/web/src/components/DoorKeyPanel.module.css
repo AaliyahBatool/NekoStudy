@@ -1,0 +1,34 @@
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  max-width: var(--door-key-panel-max-width);
+  margin-top: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.heading h2 {
+  margin: 0;
+}
+
+.heading :global(.eyebrow) {
+  margin-bottom: var(--space-2);
+}
+
+.activeKey {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.activeKey p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-start;
+}

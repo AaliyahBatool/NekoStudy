@@ -40,7 +40,7 @@ export interface LoginInput {
 }
 
 export interface InvitePreview {
-  state: 'valid' | 'revoked' | 'expired' | 'full';
+  state: 'valid' | 'closed' | 'full';
   roomName: string;
   ownerName: string;
   sceneThumbnailUrl: string;
@@ -57,6 +57,7 @@ export interface CottageRoom {
   isOwner: boolean;
   memberCount: number;
   closedAt: string | null;
+  inviteUrl?: string;
   scene: {
     name: string;
     assetUrl: string;
@@ -65,20 +66,65 @@ export interface CottageRoom {
   };
 }
 
-export function getRoom(roomId: string): Promise<{ room: CottageRoom }> {
-  return request<{ room: CottageRoom }>(`/api/v1/rooms/${encodeURIComponent(roomId)}`);
+export interface CreateRoomInput {
+  name: string;
+  sceneId: string;
 }
 
-export function getInvitePreview(token: string): Promise<InvitePreview> {
-  return request<InvitePreview>(`/api/v1/invites/${encodeURIComponent(token)}`);
+export function createRoom(input: CreateRoomInput): Promise<{ room: CottageRoom }> {
+  return request<{ room: CottageRoom }>('/api/v1/rooms', {
+    method: 'POST',
+    body: input,
+    csrf: true,
+  });
 }
 
-export function acceptInvite(token: string): Promise<AcceptedInvite> {
-  return request<AcceptedInvite>(`/api/v1/invites/${encodeURIComponent(token)}/accept`, {
+export function closeRoom(roomId: string): Promise<{ room: CottageRoom }> {
+  return request<{ room: CottageRoom }>('/api/v1/rooms/' + encodeURIComponent(roomId) + '/close', {
     method: 'POST',
     body: {},
     csrf: true,
   });
+}
+
+export function reopenRoom(roomId: string): Promise<{ room: CottageRoom }> {
+  return request<{ room: CottageRoom }>('/api/v1/rooms/' + encodeURIComponent(roomId) + '/reopen', {
+    method: 'POST',
+    body: {},
+    csrf: true,
+  });
+}
+export function deleteRoom(roomId: string): Promise<void> {
+  return request<void>('/api/v1/rooms/' + encodeURIComponent(roomId), {
+    method: 'DELETE',
+    csrf: true,
+  });
+}
+
+export function leaveRoom(roomId: string): Promise<void> {
+  return request<void>('/api/v1/rooms/' + encodeURIComponent(roomId) + '/members/me', {
+    method: 'DELETE',
+    csrf: true,
+  });
+}
+
+export function getRoom(roomId: string): Promise<{ room: CottageRoom }> {
+  return request<{ room: CottageRoom }>(`/api/v1/rooms/${encodeURIComponent(roomId)}`);
+}
+
+export function getInvitePreview(code: string): Promise<InvitePreview> {
+  return request<InvitePreview>('/api/v1/invites/' + encodeURIComponent(code));
+}
+
+export function acceptInvite(code: string): Promise<AcceptedInvite> {
+  return request<AcceptedInvite>('/api/v1/invites/' + encodeURIComponent(code) + '/accept', {
+    method: 'POST',
+    body: {},
+    csrf: true,
+  });
+}
+export function listRooms(): Promise<{ rooms: CottageRoom[] }> {
+  return request<{ rooms: CottageRoom[] }>('/api/v1/rooms');
 }
 
 export class ApiError extends Error {
@@ -101,7 +147,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function request<T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST';
+    method?: 'GET' | 'POST' | 'DELETE';
     body?: unknown;
     csrf?: boolean;
   } = {},

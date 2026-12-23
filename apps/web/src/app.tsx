@@ -37,7 +37,7 @@ export function App() {
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/signup" element={<AuthPage mode="signup" />} />
 
-          <Route path="/invite/:token" element={<InvitePage />} />
+          <Route path="/invite/:code" element={<InvitePage />} />
 
           <Route element={<RequireAuth />}>
             <Route path="/" element={<HomePage />} />

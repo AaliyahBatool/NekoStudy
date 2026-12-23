@@ -1,0 +1,26 @@
+.cottageGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: var(--space-4);
+}
+
+.sceneCardButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sceneCardButton :global(.scene-image-wrap) {
+  display: block;
+}
+
+.sceneName {
+  overflow: hidden;
+  font-size: var(--font-size-small);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -3,6 +3,7 @@ import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { copy } from '../../copy';
 import { InvitePage } from '../InvitePage';
 
 const { useAuthMock } = vi.hoisted(() => ({
@@ -39,11 +40,11 @@ describe('InvitePage', () => {
     });
   });
   it('shows a valid invite preview and sign-in options to a visitor', async () => {
-    const token = 'test-invite-token';
+    const code = 'test-invite-code';
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
-      if (url === `/api/v1/invites/${token}`) {
+      if (url === `/api/v1/invites/${code}`) {
         return new Response(
           JSON.stringify({
             state: 'valid',
@@ -70,9 +71,9 @@ describe('InvitePage', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[`/invite/${token}`]}>
+        <MemoryRouter initialEntries={[`/invite/${code}`]}>
           <Routes>
-            <Route path="/invite/:token" element={<InvitePage />} />
+            <Route path="/invite/:code" element={<InvitePage />} />
             <Route path="/login" element={<RedirectStateProbe />} />
             <Route path="/signup" element={<h1>Signup page</h1>} />
           </Routes>
@@ -89,7 +90,7 @@ describe('InvitePage', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Sign in' }));
 
     expect((await screen.findByTestId('login-redirect-target')).textContent).toBe(
-      `/invite/${token}`,
+      `/invite/${code}`,
     );
 
     queryClient.clear();
@@ -111,11 +112,11 @@ describe('InvitePage', () => {
       isError: false,
     });
 
-    const token = 'test-invite-token';
+    const code = 'test-invite-code';
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
-      if (url === `/api/v1/invites/${token}`) {
+      if (url === `/api/v1/invites/${code}`) {
         return new Response(
           JSON.stringify({
             state: 'valid',
@@ -128,7 +129,7 @@ describe('InvitePage', () => {
         );
       }
 
-      if (url === `/api/v1/invites/${token}/accept` && init?.method === 'POST') {
+      if (url === `/api/v1/invites/${code}/accept` && init?.method === 'POST') {
         return new Response(JSON.stringify({ roomId: 'room-123' }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
@@ -149,9 +150,9 @@ describe('InvitePage', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[`/invite/${token}`]}>
+        <MemoryRouter initialEntries={[`/invite/${code}`]}>
           <Routes>
-            <Route path="/invite/:token" element={<InvitePage />} />
+            <Route path="/invite/:code" element={<InvitePage />} />
             <Route path="/rooms/:roomId" element={<JoinedRoomProbe />} />
           </Routes>
         </MemoryRouter>
@@ -164,7 +165,7 @@ describe('InvitePage', () => {
 
     const acceptCall = fetchMock.mock.calls.find(([input]) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      return url === `/api/v1/invites/${token}/accept`;
+      return url === `/api/v1/invites/${code}/accept`;
     });
 
     expect(acceptCall).toBeDefined();
@@ -178,11 +179,10 @@ describe('InvitePage', () => {
   });
 
   it.each([
-    ['revoked', 'This invite has been turned off.'],
-    ['expired', 'This invite has expired.'],
+    ['closed', copy.invite.closed],
     ['full', 'This cottage is full.'],
   ] as const)('explains when an invite is %s', async (state, expectedMessage) => {
-    const token = 'test-invite-token';
+    const code = 'test-invite-code';
 
     vi.stubGlobal(
       'fetch',
@@ -210,9 +210,9 @@ describe('InvitePage', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[`/invite/${token}`]}>
+        <MemoryRouter initialEntries={[`/invite/${code}`]}>
           <Routes>
-            <Route path="/invite/:token" element={<InvitePage />} />
+            <Route path="/invite/:code" element={<InvitePage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,

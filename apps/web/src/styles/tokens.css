@@ -28,4 +28,17 @@
 
   --shadow-card: 0 8px 28px rgb(54 61 49 / 5%);
   --content-width: 1160px;
+
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --cottage-card-thumbnail-size: 5rem;
+  --color-overlay: rgb(24 30 24 / 55%);
+  --modal-max-width: 42rem;
+  --font-size-heading: 1.25rem;
+  --font-size-small: 0.8125rem;
+  --scene-picker-min-width: 8rem;
+  --door-key-panel-max-width: 36rem;
 }

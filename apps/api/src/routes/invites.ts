@@ -9,24 +9,24 @@ import { AppError } from '../lib/errors.js';
 
 const router: RouterType = Router();
 
-const inviteTokenSchema = z.string().min(1).max(128);
+const inviteCodeSchema = z.string().regex(/^[A-Za-z0-9_-]{16,32}$/);
 
-// GET /api/v1/invites/:token
-router.get('/:token', limitInvitePreview, async (req, res) => {
-  const token = inviteTokenSchema.parse(req.params.token);
-  const preview = await getInvitePreview(token);
+// GET /api/v1/invites/:code
+router.get('/:code', limitInvitePreview, async (req, res) => {
+  const code = inviteCodeSchema.parse(req.params.code);
+  const preview = await getInvitePreview(code);
 
   res.status(200).json(preview);
 });
 
-router.post('/:token/accept', authenticate, requireCsrf, limitInviteAccept, async (req, res) => {
-  const token = inviteTokenSchema.parse(req.params.token);
+router.post('/:code/accept', authenticate, requireCsrf, limitInviteAccept, async (req, res) => {
+  const code = inviteCodeSchema.parse(req.params.code);
 
   if (!req.userId) {
     throw new AppError('UNAUTHENTICATED', 401, 'Authentication required.');
   }
 
-  const result = await acceptInvite(token, req.userId);
+  const result = await acceptInvite(code, req.userId);
 
   res.status(200).json(result);
 });

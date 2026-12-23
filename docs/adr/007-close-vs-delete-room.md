@@ -1,38 +1,26 @@
-# ADR-007: Rooms can be closed or deleted (two different actions)
+# ADR-007: Rooms can be closed or deleted
 
 **Status:** Accepted
 
 ## Context
 
-Users can own up to 5 rooms. Owners need a way to end a group session without losing their room setup, and a way to remove a room entirely.
-
-The database now includes a nullable `rooms.closed_at` column. This explicitly records whether a room is closed.
-
-## Options considered
-
-1. Delete only
-2. Close only
-3. Both, with distinct meanings
+Owners need to end a group session without losing the cottage setup, and they need a separate way to remove a cottage entirely. Each cottage has one permanent door key.
 
 ## Decision
 
-Option 3.
+A cottage can be closed, reopened, or deleted.
 
-- **Close room:** marks the room as closed using `closed_at`. Non-owners cannot join; the owner retains access. Memberships and room setup are preserved. Active invite links are revoked, live presence is cleared, and the timer is stopped.
-- **Reopen room:** creating a new invite clears `closed_at` and reopens the room. The previous invite remains revoked.
-- **Delete room:** removes the room completely, including members, links, agenda, and timer. Study history is retained with `room_id = null`.
+- **Close:** sets closed_at, keeps memberships and setup, clears live presence, and stops the timer. The permanent door key stays the same but cannot be used to join while closed.
+- **Reopen:** clears closed_at. The existing door key becomes usable again.
+- **Delete:** removes the cottage, memberships, door key, agenda, and timer. Study history remains with room_id set to null.
 
 ## Consequences
 
-- (+) Closing is reversible without losing room configuration.
-- (+) Deleting remains a deliberate, destructive action.
-- (+) Closure is represented explicitly and can be checked consistently by the backend.
-- (-) The close and reopen workflows must maintain `closed_at` correctly.
-- (-) Two distinct flows must be built and tested.
-- (-) Delete needs a confirmation step in the UI.
+- (+) Closing can be undone without changing the link or losing setup.
+- (+) Owners can share a stable link without regenerating or retrieving a secret.
+- (+) Deleting remains a deliberate, separate action.
+- (-) A closed cottage must be shown clearly to existing members who open it.
 
 ## Implementation status
 
-The `closed_at` database column and the non-owner join restriction are implemented.
-
-The REST close/reopen workflows and corresponding real-time notifications are not yet implemented.
+The close, reopen, and delete REST workflows are implemented. Permanent invite-code migration and preview/accept behavior are implemented.

@@ -12,7 +12,8 @@ export type ErrorCode =
   | 'INVITE_INVALID'
   | 'BANNED'
   | 'ROOM_FULL'
-  | 'SCENE_NOT_FOUND';
+  | 'SCENE_NOT_FOUND'
+  | 'ROOM_CLOSED';
 export class AppError extends Error {
   constructor(
     public readonly code: ErrorCode,

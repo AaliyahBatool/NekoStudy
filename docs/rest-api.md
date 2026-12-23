@@ -18,7 +18,7 @@ Base path: `/api/v1`. JSON in, JSON out. Companion to `websocket-events.md`.
 { "error": { "code": "ROOM_FULL", "message": "This room is full.", "details": {} } }
 ```
 
-- **Codes:** `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `VALIDATION_ERROR` (422), `EMAIL_TAKEN` (409), `INVALID_CREDENTIALS` (401), `INVITE_INVALID` (410), `ROOM_FULL` (409), `ROOM_LIMIT` (409), `BANNED` (403), `RATE_LIMITED` (429).
+- **Codes:** UNAUTHENTICATED (401), FORBIDDEN (403), NOT_FOUND (404), VALIDATION_ERROR (422), EMAIL_TAKEN (409), INVALID_CREDENTIALS (401), INVITE_INVALID (410), ROOM_CLOSED (409), ROOM_FULL (409), ROOM_LIMIT (409), BANNED (403), RATE_LIMITED (429).
 - **Validation:** every body/query validated with a schema (e.g. zod). Reject unknown fields.
 - **Passwords:** argon2id or bcrypt. Never log passwords or tokens.
 
@@ -51,29 +51,28 @@ The database never stores environment-specific asset hostnames.
 
 The shared constant `MAX_OWNED_ROOMS` is exported from `@nekostudy/shared` and currently equals `5`. The signup-created default cottage counts toward this limit.
 
-| Method | Path                        | Auth   | Notes                                                                                                                                                                                          | Returns            |
-| ------ | --------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| GET    | `/rooms`                    | yes    | Lists owned cottages and cottages I belong to. Each item includes scene details, `isOwner`, and `memberCount`; closed or banned memberships are excluded for non-owners.                       | `{ rooms: [...] }` |
-| POST   | `/rooms`                    | yes    | `{ name, sceneId }` creates a cottage with its own timer. Returns `409 ROOM_LIMIT` when the owner already has `MAX_OWNED_ROOMS` cottages.                                                      | 201 `{ room }`     |
-| GET    | `/rooms/:roomId`            | member | Returns the cottage if the requester owns it or is an active member; returns 404 if missing or inaccessible.                                                                                   | `{ room }`         |
-| PATCH  | `/rooms/:roomId`            | owner  | `{ name?, focusMin?, shortBreakMin?, longBreakMin?, cyclesBeforeLong? }`. Timer values are bounds-checked. Neighbours receive 403; non-members and banned members receive 404.                 | 200 `{ room }`     |
-| POST   | `/rooms/:roomId/close`      | owner  | Idempotently closes the cottage, clears live presence, revokes active invites, and stops the timer. Keeps memberships, agenda, chat, and settings. A newly created invite reopens the cottage. | 200 `{ room }`     |
-| DELETE | `/rooms/:roomId`            | owner  | Deletes the cottage and dependent records. Study sessions remain with `roomId` set to `null`. Emits `room:left` to affected users.                                                             | 204                |
-| DELETE | `/rooms/:roomId/members/me` | member | Removes the caller’s membership and their presence in this cottage, if active there. Owners receive 409; non-members and banned members receive 404.                                           | 204                |
-
-Room scene responses expose playable `assetUrl` and `thumbnailUrl` fields. Raw `assetKey` and `thumbnailKey` storage keys are not returned by these endpoints.
+| Method                                                                                                                                                         | Path                      | Auth   | Notes                                                                                                                                                                           | Returns          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| GET                                                                                                                                                            | /rooms                    | yes    | Lists owned cottages and cottages I belong to. Closed or banned memberships are excluded for non-owners.                                                                        | { rooms: [...] } |
+| POST                                                                                                                                                           | /rooms                    | yes    | { name, sceneId } creates a cottage with its permanent door key and timer. Returns 409 ROOM_LIMIT at the owner limit.                                                           | 201 { room }     |
+| GET                                                                                                                                                            | /rooms/:roomId            | member | Returns the cottage to its owner or active members, including closed state for existing members. Only owners receive inviteUrl.                                                 | { room }         |
+| PATCH                                                                                                                                                          | /rooms/:roomId            | owner  | Updates settings; timer values are bounds-checked. Neighbours get 403; non-members and banned members get 404.                                                                  | 200 { room }     |
+| POST                                                                                                                                                           | /rooms/:roomId/close      | owner  | Idempotently closes the cottage. Its permanent door key remains but cannot be used to join while closed. Keeps membership and setup, clears live presence, and stops the timer. | 200 { room }     |
+| POST                                                                                                                                                           | /rooms/:roomId/reopen     | owner  | Reopens the cottage with the same permanent door key.                                                                                                                           | 200 { room }     |
+| DELETE                                                                                                                                                         | /rooms/:roomId            | owner  | Deletes dependent records. Study sessions remain with roomId set to null.                                                                                                       | 204              |
+| DELETE                                                                                                                                                         | /rooms/:roomId/members/me | member | Removes the caller’s membership and active presence. Owners get 409; non-members and banned members get 404.                                                                    | 204              |
+| Room scene responses expose playable `assetUrl` and `thumbnailUrl` fields. Raw `assetKey` and `thumbnailKey` storage keys are not returned by these endpoints. |
 
 ### Invites
 
-| Method | Path                        | Auth  | Notes                                                                                                      | Returns                                                                                           |
-| ------ | --------------------------- | ----- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| POST   | `/rooms/:id/invites`        | owner | `{ expiresInDays? }`. Creates a new link and **revokes the previous active one**. Raw token returned once. | 201 `{ url, expiresAt }`                                                                          |
-| GET    | `/rooms/:id/invites/active` | owner | metadata only, never the raw token                                                                         | `{ createdAt, expiresAt } or 404`                                                                 |
-| DELETE | `/rooms/:id/invites/active` | owner | "Turn off"                                                                                                 | 204                                                                                               |
-| GET    | `/invites/:token`           | no    | landing/signup preview. Rate-limited. Returns only low-risk info.                                          | `{ state: "valid\|revoked\|expired\|full", roomName, ownerName, sceneThumbnailUrl, memberCount }` |
-| POST   | `/invites/:token/accept`    | yes   | validates token, ban list, capacity (in a transaction). **Idempotent**: already a member returns 200.      | `{ roomId }`                                                                                      |
+Each cottage has one permanent, random door key. The owner can always see its link in the cottage response. Closing disables joining through that link; reopening restores it. The code does not expire or rotate.
 
-After `accept`, the client opens the socket and emits `room:join { roomId }`.
+| Method | Path                  | Auth | Notes                                                                                                    | Returns                                                                             |
+| ------ | --------------------- | ---- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| GET    | /invites/:code        | no   | Safe landing/signup preview. Rate-limited.                                                               | { state: valid\|closed\|full, roomName, ownerName, sceneThumbnailUrl, memberCount } |
+| POST   | /invites/:code/accept | yes  | Checks closed state, bans, and capacity in a transaction. Idempotent for existing members. Rate-limited. | { roomId }                                                                          |
+
+After accept, the client opens the socket and emits room:join with the roomId.
 
 ### Notes (personal, private)
 
@@ -116,17 +115,17 @@ Health endpoints are exempt from the standard error shape on purpose: monitors e
 
 ## 4. Security notes
 
-- **Invite tokens:** 32 random bytes, base64url. Store only a SHA-256 hash (tokens are high-entropy, so a fast hash is fine). Look up by hash.
+- **Permanent invite codes:** each cottage gets a unique random 24-character base64url code. It is stored on the room, has no expiry or rotation, and is disabled while the cottage is closed.
 - **Authorization lives in services**, not just routes: every room action checks membership, ban status and role.
-- **Rate limits (starting values):** login 5/min per IP+email, signup 5/hour per IP, `GET /invites/:token` 30/min per IP, `POST /invites/:token/accept` 10/min per user, invite creation 10/hour per user, room creation 10/hour per user.
+- **Rate limits (starting values):** login 5/min per IP+email, signup 5/hour per IP, GET /invites/:code 30/min per IP, POST /invites/:code/accept 10/min per user, room creation 10/hour per user.
 - **CORS:** allow only your frontend origin, credentials on. **CSRF:** SameSite cookies + require a custom header on state-changing requests.
-- **Never return** password hashes, token hashes, or other users' emails.
+- **Never return** password hashes or other users' emails.
 - Members list shows `displayName` only.
 
 ## 5. Conflicts this spec found (resolve before coding)
 
 1. **RESOLVED: close vs delete.** Both exist (see ADR-007). Close keeps the room and its settings; delete removes it. A user may have zero rooms; `POST /rooms` creates one (max 5 owned).
-2. **RESOLVED: joining by invite token.** **REST `accept` is the only place tokens are checked.** The socket event `room:join` takes only `{ roomId }` and verifies membership (the socket catalog has been updated to match).
+2. **RESOLVED: joining by permanent door key.** REST accept resolves the code and adds membership. The socket event room:join takes only { roomId } and verifies membership.
 3. **Milestone M1 and the timer.** With a room-owned timer, even a solo user has server-side timer state. This spec gives M1 REST timer endpoints (plus the server scheduling completion), so you can ship M1 **before** learning sockets. M2 adds socket wrappers over the same service.
 4. **RESOLVED: one active room per user.** Users may own up to 5 rooms and belong to many, but are active in only one at a time. This is enforced on the socket side (see the socket catalog, rule 8), not in REST.
 
