@@ -1,6 +1,7 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { pinoHttp } from 'pino-http';
@@ -39,7 +40,19 @@ app.use(
 );
 
 // 3. Add security-related HTTP headers.
-app.use(helmet());
+const assetOrigin = new URL(env.ASSET_BASE_URL).origin;
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'img-src': ["'self'", 'data:', assetOrigin],
+        'media-src': ["'self'", assetOrigin],
+        'connect-src': ["'self'"],
+      },
+    },
+  }),
+);
 
 // 4. Allow requests only from our configured frontend origin.
 app.use(
@@ -52,21 +65,23 @@ app.use(
 // 5. Parse JSON request bodies, with a size limit.
 app.use(express.json({ limit: '100kb' }));
 
-// 6. Serve local scene assets.
+// 6. Serve local scene assets during development and tests only.
 const sceneAssetsDirectory = fileURLToPath(new URL('../public/scenes-assets/', import.meta.url));
 
-app.use(
-  '/assets',
-  helmet.crossOriginResourcePolicy({
-    policy: 'cross-origin',
-  }),
-  express.static(sceneAssetsDirectory, {
-    dotfiles: 'deny',
-    index: false,
-    fallthrough: false,
-    maxAge: env.NODE_ENV === 'production' ? '1d' : 0,
-  }),
-);
+if (env.NODE_ENV !== 'production') {
+  app.use(
+    '/assets',
+    helmet.crossOriginResourcePolicy({
+      policy: 'cross-origin',
+    }),
+    express.static(sceneAssetsDirectory, {
+      dotfiles: 'deny',
+      index: false,
+      fallthrough: false,
+      maxAge: 0,
+    }),
+  );
+}
 
 // 7. API routes.
 app.use('/api/v1/health', healthRouter);
@@ -76,12 +91,23 @@ app.use('/api/v1/me', meRouter);
 app.use('/api/v1/rooms', roomsRouter);
 app.use('/api/v1/invites', invitesRouter);
 
-// 8. Unknown routes become standard 404 errors.
+// 8. Serve the web app from the same origin in production.
+const webDist = fileURLToPath(new URL('../../web/dist/', import.meta.url));
+
+if (env.NODE_ENV === 'production' && fs.existsSync(webDist)) {
+  app.use(express.static(webDist, { index: false, maxAge: '1h' }));
+  app.get('/{*splat}', (req, res, next) => {
+    if (req.path.startsWith('/api/') || req.path.startsWith('/socket.io/')) return next();
+    res.sendFile('index.html', { root: webDist });
+  });
+}
+
+// 9. Unknown routes become standard 404 errors.
 app.use((_req, _res, next) => {
   next(new AppError('NOT_FOUND', 404, 'Route not found'));
 });
 
-// 9. Error handler must be registered last.
+// 10. Error handler must be registered last.
 app.use(errorHandler);
 
 export default app;
