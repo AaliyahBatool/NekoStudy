@@ -76,7 +76,7 @@ pnpm --filter @nekostudy/api exec prisma db seed
 pnpm dev
 ```
 
-For local Docker Compose, Postgres is published on host port `5433`. Set the local `DATABASE_URL` port to `5433` before running migrations. The committed example currently uses `5432`; see the TODOs in the deployment runbook.
+For local Docker Compose, Postgres is published on host port `5433`. Set the local `DATABASE_URL` port to `5433` before running migrations. The committed example currently uses `5432`; see the [local configuration note](docs/deployment.md#local-configuration-note).
 
 The API and web app run on their configured local ports. The API readiness endpoint is `/api/v1/health`; it checks Postgres and Redis. To create a production build locally, run `pnpm build`.
 

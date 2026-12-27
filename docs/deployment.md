@@ -43,6 +43,10 @@ TODO: Copy the exact Build Command from the Render service settings.
 
 The repository build script is `pnpm build`. It builds the shared package, API, and web app; do not assume that it is the exact Render build command.
 
+## Local configuration note
+
+There is a mismatch in the local development files: `.env.example` uses Postgres host port `5432`, while `docker-compose.yml` publishes the container on host port `5433`. For local use, set `DATABASE_URL` to port `5433`. The configuration files were not changed in this documentation update.
+
 ## Environment variables
 
 Set these in Render's environment settings. Never commit actual values.
