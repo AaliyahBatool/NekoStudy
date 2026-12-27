@@ -3,6 +3,8 @@
 Version 0.3 · 21 Nov 2026 · Owner: Aaliyah
 No deadlines: milestones are ordered, not dated. Each milestone ends in a working demo.
 
+**Status note:** This SRS is the historical product specification. Checked functional requirements below are implemented and have test coverage; unchecked requirements remain unbuilt or do not yet have enough test coverage.
+
 ---
 
 ## 1. Overview
@@ -61,15 +63,15 @@ No deadlines: milestones are ordered, not dated. Each milestone ends in a workin
 
 - [ ] A visitor can view the dashboard without an account
 - [ ] A visitor must sign up or log in to open a scene or join a room
-- [ ] A visitor who opens an invite link is returned to that room after signing up or logging in
+- [x] A visitor who opens an invite link is returned to that room after signing up or logging in
 
 ### Room and scenes
 
-- [ ] Every user gets one default room on signup
-- [ ] A user can create up to 5 rooms (name + scene) and close or delete any of them
-- [ ] Opening a scene from the dashboard lets me create a room with it or apply it to the room I am in
+- [x] Every user gets one default room on signup
+- [x] A user can create up to 5 rooms (name + scene) and close or delete any of them
+- [x] Opening a scene from the dashboard lets me create a room with it or apply it to the room I am in
 - [ ] I can switch between my rooms from the room top bar
-- [ ] A user is active in only one room at a time: joining another room removes me from the first and tells me
+- [x] A user is active in only one room at a time: joining another room removes me from the first and tells me
 - [ ] The owner (or current host) can change the scene; all members see it change live
 - [ ] Each scene may play one optional ambient loop (volume control, off by default)
 
@@ -77,17 +79,17 @@ No deadlines: milestones are ordered, not dated. Each milestone ends in a workin
 
 - [ ] Each cottage has one permanent door key that the owner can copy from the room response
 - [ ] A user can be a member of many rooms (their own plus invited ones), but active in only one
-- [ ] A member can leave at any time
+- [x] A member can leave at any time
 - [ ] The host can remove a member; banned members cannot rejoin through the permanent door key
 - [ ] A user with no access sees a clear "no access" screen
-- [ ] The owner can close the cottage: memberships and setup stay, joining through the permanent door key is disabled, live presence is cleared, and the timer stops; reopening restores the same key
-- [ ] The owner can delete the room (with confirmation): everything in it is removed, study history is kept
+- [x] The owner can close the cottage: memberships and setup stay, joining through the permanent door key is disabled, live presence is cleared, and the timer stops; reopening restores the same key
+- [x] The owner can delete the room (with confirmation): everything in it is removed, study history is kept
 
 ### Presence and roles
 
 - [ ] Members see who is in the room and each person's status (focusing / on break / away)
-- [ ] Presence disappears automatically when a tab closes or the connection drops
-- [ ] The owner is host while present; if absent, the longest-present member is host; when the owner returns, they resume as host
+- [x] Presence disappears automatically when a tab closes or the connection drops
+- [x] The owner is host while present; if absent, the longest-present member is host; when the owner returns, they resume as host
 
 ### Timer (shared, room-owned)
 

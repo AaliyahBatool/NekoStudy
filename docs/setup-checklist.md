@@ -1,5 +1,7 @@
 # Project Setup Checklist (M0 to start of M1)
 
+> Historical checklist: the walking skeleton is now deployed. Keep this as a record of the original build order; use [the deployment runbook](deployment.md) for the current setup.
+
 Goal: by the end of this list you have an empty-but-real app that runs locally, passes CI, and is deployed, with every planning doc in the repo. This "walking skeleton" is the foundation everything else sits on. No product features yet.
 
 Do the phases in order. Tick boxes in Notion. Write an ADR whenever you make a decision marked **[ADR]**.
