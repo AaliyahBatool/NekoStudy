@@ -18,4 +18,5 @@ One file per significant decision: context, options, decision, consequences. Num
 | 012 | One error type and one error handler       | Accepted |
 | 013 | Selective test-first and real dependencies | Accepted |
 | 014 | Ambient scene backgrounds as looping video | Accepted |
-| 015 | Deployment target for the walking skeleton | Proposed |
+| 015 | Deployment target for the walking skeleton | Accepted |
+| 016 | Permanent cottage invite codes             | Accepted |
