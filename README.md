@@ -1,103 +1,121 @@
 # NekoStudy
 
-A real-time, scene-based study app. Pick a calm full-screen scene, run a focus timer, and invite friends into your room to study together with shared sprints, a shared agenda and live status.
+A real-time study app built around calm window views and small study cottages. The first deployed version includes account access, cottage creation and management, permanent door keys, and a live neighbour list.
 
-> **Status: early development.** Planning is done (see [`docs/`](docs)). The API skeleton runs locally (Express, Prisma schema and migrations, Redis, health checks, Socket.IO handshake, graceful shutdown). No product features yet, the frontend is not started, and nothing is deployed.
+> **Status: deployed v1.** The Home, Cottage, Invite, and Auth pages are available in the [live demo](https://nekostudy.onrender.com/). This is a free-tier deployment; after 15 minutes without traffic, the first request can take about a minute while the service wakes.
 
-## Why it's different
+## Implemented
 
-Most "study with others" tools sell atmosphere and video. NekoStudy is built around **intent and accountability**: the host sets an agenda, members see each other's live status (focusing / on break / away), and the room runs shared focus blocks and breaks.
+- Sign up, sign in, refresh, and sign out with rotating refresh tokens
+- Browse window views and create up to five owned cottages
+- List, view, update, close, reopen, delete, and leave cottages
+- Permanent door keys with a preview and join flow
+- Live presence, neighbour list, and host handoff over Socket.IO
+- Reduced-motion handling for scene video
+- React pages for Home, Cottage, Invite, and Auth
 
-## v1 features (planned)
+## Roadmap
 
-- Scene library, browsable without an account
-- Up to 5 rooms per user; active in one at a time
-- Invite link, live presence, owner/host model (host derived from presence)
-- Server-authoritative shared timer (Pomodoro, breaks, custom durations)
-- Agenda and personal notes widgets
-- Ephemeral room chat
-- Focus stats and daily streak
+- Shared focus timer and tea break flow
+- Agenda, notes, chat, focus statistics, and streaks
+- Neighbour status controls and moderation
+- Production asset domain and deployment improvements
 
-Video, sound mixer, tab-leave detection and more are listed as stretch/later in the [SRS](docs/srs.md).
+## Live demo
+
+[Open NekoStudy](https://nekostudy.onrender.com/)
+
+The Render free web service sleeps after 15 minutes without inbound traffic. Its first request after sleeping can take about a minute.
+
+## Screenshots
+
+<!-- TODO: Add a Home page screenshot. -->
+
+<!-- TODO: Add a Cottage page screenshot. -->
+
+<!-- TODO: Add an Invite page screenshot. -->
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B[Browser: React web app] --> R[Render free web service<br/>Express API + Socket.IO + static web]
+    R --> N[Neon Postgres]
+    R --> K[Render Key Value<br/>Redis-compatible]
+    B --> O[Cloudflare R2<br/>scene videos and thumbnails]
+```
+
+The Node process serves the API, Socket.IO, and built web app from one origin. Scene media is served directly from the public R2 bucket through `ASSET_BASE_URL`.
 
 ## Tech stack
 
-TypeScript everywhere · pnpm workspaces · React + Vite · Node + Express + Socket.IO · PostgreSQL + Prisma · Redis · zod · Vitest · ESLint + Prettier · pino · Docker Compose · GitHub Actions
+TypeScript · pnpm workspaces · React + Vite · Node + Express + Socket.IO · PostgreSQL + Prisma · Redis-compatible Key Value · zod · Vitest · ESLint + Prettier · pino · Docker Compose · GitHub Actions
 
 ## Repository layout
 
-```
+```text
 apps/
   web/        React + Vite frontend
   api/        Express + Socket.IO backend
 packages/
-  shared/     zod schemas, socket event names/payloads, error codes
-docs/         SRS, data model, API specs, ADRs
+  shared/     shared schemas and socket types
+docs/         requirements, data model, API specs, and ADRs
 ```
 
 ## Getting started
 
-Requirements: Node 22 (see `.nvmrc`), pnpm 10.
+Requirements: Node 22 (see `.nvmrc`) and pnpm 10.
 
-```bash
-# 1. Configuration (Windows PowerShell: Copy-Item .env.example .env)
-cp .env.example .env        # then replace the placeholder secrets and passwords
-
-# 2. Postgres and Redis
+```powershell
+Copy-Item .env.example .env
 docker compose up -d
-docker compose ps           # both should show "healthy"
-
-# 3. Dependencies (also generates the Prisma client)
 pnpm install
 pnpm --filter @nekostudy/shared build
-
-# 4. Database
-cd apps/api
-pnpm exec prisma migrate deploy
-pnpm exec prisma db seed
-cd ../..
-
-# 5. Run
-pnpm --filter @nekostudy/api dev
+pnpm --filter @nekostudy/api exec prisma migrate deploy
+pnpm --filter @nekostudy/api exec prisma db seed
+pnpm dev
 ```
 
-Check it: `GET http://localhost:4000/api/v1/health` should return `{ "status": "ok", "database": "connected", "redis": "connected" }`.
+For local Docker Compose, Postgres is published on host port `5433`. Set the local `DATABASE_URL` port to `5433` before running migrations. The committed example currently uses `5432`; see the TODOs in the deployment runbook.
 
-## Running tests
+The API and web app run on their configured local ports. The API readiness endpoint is `/api/v1/health`; it checks Postgres and Redis. To create a production build locally, run `pnpm build`.
 
-Start PostgreSQL and Redis, ensure the test database has its migrations applied, copy `.env.test.example` to `.env.test`, then run `pnpm test`.
+## Tests
 
-Windows PowerShell: `Copy-Item .env.test.example .env.test`.
+Start Postgres and Redis, copy `.env.test.example` to `.env.test`, apply the test database migrations, then run:
 
-| Endpoint                  | Purpose                                   |
-| ------------------------- | ----------------------------------------- |
-| `GET /api/v1/health/live` | Liveness: the process is up               |
-| `GET /api/v1/health`      | Readiness: PostgreSQL and Redis reachable |
-
-Other useful commands: `pnpm typecheck`, `pnpm build`, `docker compose down` (keeps data), `docker compose down -v` (deletes data).
+```powershell
+pnpm test
+pnpm typecheck
+pnpm lint
+pnpm format:check
+```
 
 ## Documentation
 
-| Doc                                          | What's in it                                          |
-| -------------------------------------------- | ----------------------------------------------------- |
-| [SRS](docs/srs.md)                           | Scope, requirements, rules, NFRs                      |
-| [Data model](docs/er-diagram.md)             | ER diagram and design notes                           |
-| [REST API](docs/rest-api.md)                 | Endpoints, errors, security                           |
-| [WebSocket events](docs/websocket-events.md) | Real-time event catalog, roles, sequences             |
-| [ADRs](docs/adr)                             | Why each major decision was made                      |
-| [Setup checklist](docs/setup-checklist.md)   | Build-order plan from empty repo to deployed skeleton |
-
-## Architecture rules
-
-- Controllers and socket handlers are thin: validate, call a service, respond. Business rules live in services.
-- One error handler; every error leaves the API as `{ error: { code, message, details } }`.
-- Only `config/env.ts` reads `process.env`; it validates and fails fast at startup.
-- The server is authoritative for time, host and membership (see [ADR-003](docs/adr/003-timer-timestamps.md), [ADR-005](docs/adr/005-derived-host.md)).
+| Doc                                                   | Contents                                                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------------------- |
+| [Deployment runbook](docs/deployment.md)              | Deployed services, environment variables, operations, and troubleshooting |
+| [SRS](docs/srs.md)                                    | Product requirements and current implementation status                    |
+| [Data model](docs/er-diagram.md)                      | Prisma data model                                                         |
+| [REST API](docs/rest-api.md)                          | Implemented and planned endpoints                                         |
+| [WebSocket events](docs/websocket-events.md)          | Implemented and planned socket events                                     |
+| [UI glossary](docs/glossary.md)                       | User-facing terminology                                                   |
+| [Asset licences](LICENSES.md)                         | Sources and licences to record for media, fonts, and branding             |
+| [ADRs](docs/adr/README.md)                            | Architecture decisions                                                    |
+| [Historical setup checklist](docs/setup-checklist.md) | Original build-order checklist                                            |
 
 ## Known limits
 
-- Single server instance (no horizontal scaling yet; see ADR-001 for the path)
-- Chat is ephemeral by design
+- The Render service runs as a single instance.
+- Render's free web service sleeps after 15 minutes without inbound traffic; waking takes about a minute.
+- Render Key Value free data is in-memory and can be lost when the service restarts. Presence is cleared at startup; it is not durable storage.
+- The public `r2.dev` endpoint is rate-limited and intended for development traffic.
+- Shared timer, agenda, notes, chat, focus statistics, and tea break status flow are not implemented yet.
+
+## Deployment
+
+See the [deployment runbook](docs/deployment.md).
 
 ## License
 
