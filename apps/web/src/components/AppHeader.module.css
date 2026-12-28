@@ -67,8 +67,8 @@
 
 .active,
 .active:hover {
-  background: var(--color-nav-pill);
-  color: var(--color-text);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .account {

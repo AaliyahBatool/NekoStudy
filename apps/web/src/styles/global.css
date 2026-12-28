@@ -7,7 +7,7 @@ body {
   min-height: 100vh;
   margin: 0;
   background:
-    radial-gradient(ellipse at 85% 0%, rgb(222 226 207 / 45%), transparent 34rem),
+    radial-gradient(ellipse at 85% 0%, rgb(136 144 99 / 28%), transparent 34rem),
     var(--color-background);
 }
 
@@ -49,7 +49,7 @@ a {
   height: 36px;
   place-items: center;
   border-radius: 12px;
-  color: white;
+  color: var(--color-on-primary);
   background: var(--color-primary);
 }
 
@@ -69,12 +69,12 @@ a {
 
 .is-online {
   background: var(--color-success);
-  box-shadow: 0 0 0 4px rgb(102 141 106 / 12%);
+  box-shadow: 0 0 0 4px var(--color-success-ring);
 }
 
 .is-offline {
   background: var(--color-danger);
-  box-shadow: 0 0 0 4px rgb(182 107 96 / 12%);
+  box-shadow: 0 0 0 4px var(--color-danger-ring);
 }
 
 .welcome {
@@ -86,9 +86,14 @@ a {
   overflow: hidden;
   margin: 24px 0 34px;
   padding: 38px 46px;
-  border: 1px solid #e7e7db;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
-  background: linear-gradient(115deg, #e9ecdf, #f3f0e5 70%, #e8e8dc);
+  background: linear-gradient(
+    115deg,
+    var(--color-tinted),
+    var(--color-surface) 70%,
+    var(--color-chip)
+  );
 }
 
 .eyebrow {
@@ -118,7 +123,7 @@ a {
   position: relative;
   width: 160px;
   height: 120px;
-  color: #83927b;
+  color: var(--color-accent);
   opacity: 0.55;
 }
 
@@ -170,10 +175,10 @@ a {
   align-items: center;
   gap: 14px;
   padding: 18px 20px;
-  border: 1px dashed #d9dbd0;
+  border: 1px dashed var(--color-border);
   border-radius: var(--radius-md);
   color: var(--color-text-muted);
-  background: rgb(255 254 250 / 55%);
+  background: color-mix(in srgb, var(--color-surface) 60%, transparent);
   font-size: 13px;
 }
 
@@ -189,7 +194,7 @@ a {
   place-items: center;
   border-radius: 13px;
   color: var(--color-primary);
-  background: #edf0e7;
+  background: var(--color-chip);
 }
 
 .scene-section {
@@ -245,10 +250,10 @@ a {
   bottom: 10px;
   left: 10px;
   padding: 6px 9px;
-  border: 1px solid rgb(255 255 255 / 35%);
+  border: 1px solid var(--color-hero-pill-border);
   border-radius: 20px;
-  color: white;
-  background: rgb(35 43 35 / 55%);
+  color: var(--color-on-primary);
+  background: var(--color-room-glass);
   font-size: 10px;
   text-transform: capitalize;
   backdrop-filter: blur(8px);
@@ -279,13 +284,18 @@ a {
   place-items: center;
   border-radius: 50%;
   color: var(--color-primary);
-  background: #f0f1e9;
+  background: var(--color-chip);
 }
 
 .scene-skeleton {
   aspect-ratio: 16 / 11;
   border-radius: var(--radius-md);
-  background: linear-gradient(100deg, #e9e9e0 30%, #f2f1eb 50%, #e9e9e0 70%);
+  background: linear-gradient(
+    100deg,
+    var(--color-chip) 30%,
+    var(--color-surface) 50%,
+    var(--color-chip) 70%
+  );
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite linear;
 }
@@ -312,12 +322,24 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: var(--space-2) var(--space-3);
   border: 0;
+  border-radius: var(--radius-button);
   color: var(--color-primary-dark);
   background: transparent;
   cursor: pointer;
   font-size: 12px;
   font-weight: 650;
+  transition: background-color var(--motion-fast) ease;
+}
+
+.text-button:hover:not(:disabled) {
+  background: var(--color-chip);
+}
+
+.text-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .footer {
@@ -343,7 +365,7 @@ a {
   margin-top: 24px;
   padding: 11px 18px;
   border-radius: 12px;
-  color: white;
+  color: var(--color-on-primary);
   background: var(--color-primary);
   font-size: 13px;
 }
@@ -449,7 +471,7 @@ a {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   background: var(--color-surface);
-  box-shadow: 0 18px 60px rgb(54 61 49 / 7%);
+  box-shadow: 0 18px 60px rgb(76 61 25 / 10%);
 }
 
 .auth-brand {
@@ -468,7 +490,7 @@ a {
   height: 36px;
   place-items: center;
   border-radius: 12px;
-  color: white;
+  color: var(--color-on-primary);
   background: var(--color-primary);
   font-size: 17px;
 }
@@ -508,7 +530,7 @@ a {
   border-radius: var(--radius-sm);
   outline: none;
   color: var(--color-text);
-  background: #fff;
+  background: var(--color-background);
   font: inherit;
   font-weight: 400;
   transition:
@@ -518,7 +540,7 @@ a {
 
 .auth-field input:focus {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgb(104 124 104 / 12%);
+  box-shadow: 0 0 0 3px var(--color-success-ring);
 }
 
 .auth-field-hint {
@@ -532,8 +554,8 @@ a {
   margin-top: 4px;
   border: 0;
   border-radius: var(--radius-sm);
-  color: white;
-  background: var(--color-primary-dark);
+  color: var(--color-on-primary);
+  background: var(--color-primary);
   cursor: pointer;
   font-size: 13px;
   font-weight: 700;
@@ -543,6 +565,7 @@ a {
 }
 
 .auth-submit:hover:not(:disabled) {
+  background: var(--color-primary-dark);
   transform: translateY(-1px);
 }
 
@@ -554,10 +577,10 @@ a {
 .auth-error {
   margin: 0;
   padding: 11px 13px;
-  border: 1px solid rgb(182 107 96 / 25%);
+  border: 1px solid var(--color-danger-ring);
   border-radius: var(--radius-sm);
   color: var(--color-danger);
-  background: rgb(182 107 96 / 7%);
+  background: rgb(143 63 43 / 6%);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -611,68 +634,10 @@ a {
   }
 }
 
-.cottage-page {
-  position: relative;
-  isolation: isolate;
-  min-height: 100vh;
-  overflow: hidden;
-  color: #fff;
-  background: #18211f;
-}
-
-.cottage-background,
-.cottage-overlay {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.cottage-background {
-  z-index: -2;
-  object-fit: cover;
-}
-
-.cottage-overlay {
-  z-index: -1;
-  background: linear-gradient(90deg, rgb(12 20 18 / 76%), rgb(12 20 18 / 20%));
-}
-
-.cottage-content {
-  position: relative;
-  display: flex;
-  min-height: 100vh;
-  flex-direction: column;
-  justify-content: center;
-  padding: clamp(2rem, 8vw, 7rem);
-}
-
-.cottage-home-link {
-  position: absolute;
-  top: 2rem;
-  left: clamp(2rem, 8vw, 7rem);
-  color: inherit;
-  text-decoration: none;
-}
-
-.cottage-host-label {
-  margin-left: 0.5rem;
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  color: #fff;
-  background: rgb(255 255 255 / 18%);
-  font-size: 0.75rem;
-}
-
-.cottage-loading {
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
-}
-
 .invite-scene-image {
   display: block;
   width: 100%;
-  border-radius: 1rem;
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-md);
   object-fit: cover;
 }

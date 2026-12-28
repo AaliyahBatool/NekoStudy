@@ -3,34 +3,58 @@
   color: var(--color-text);
   background: var(--color-background);
 
+  /* Palette: 4C3D19 · 354024 · 889063 · CFBB99 · E5D7C4 */
+  --palette-umber: #4c3d19;
+  --palette-forest: #354024;
+  --palette-sage: #889063;
+  --palette-sand: #cfbb99;
+  --palette-cream: #e5d7c4;
+
   --font-heading: 'Lora', Georgia, 'Times New Roman', serif;
   --font-body:
     'DM Sans', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
     sans-serif;
 
-  --color-background: #f7f4eb;
-  --color-surface: #fffcf5;
-  --color-surface-muted: #eeefe3;
-  --color-text: #354332;
-  --color-text-muted: #747864;
-  --color-primary: #496242;
-  --color-primary-dark: #3b5135;
-  --color-on-primary: #fffcf5;
-  --color-border: #dfe1d4;
-  --color-nav-pill: #dfe6d4;
-  --color-chip: #eeefe3;
-  --color-tinted: #e6ecd9;
-  --color-success: #668d6a;
-  --color-danger: #b66b60;
-  --color-overlay: rgb(24 30 24 / 55%);
-  --color-hero-text: #ffffff;
-  --color-hero-scrim-strong: rgb(15 25 17 / 88%);
-  --color-hero-scrim-mid: rgb(15 25 17 / 72%);
-  --color-hero-scrim-soft: rgb(15 25 17 / 26%);
-  --color-hero-fade-clear: rgb(247 244 235 / 0%);
-  --color-hero-fade-mid: rgb(247 244 235 / 55%);
-  --color-hero-pill-bg: rgb(255 255 255 / 16%);
-  --color-hero-pill-border: rgb(255 255 255 / 32%);
+  --color-background: var(--palette-cream);
+  --color-surface: #efe4d3;
+  --color-surface-muted: #d9c9ae;
+  --color-text: var(--palette-umber);
+  --color-text-muted: #62543a;
+  --color-primary: var(--palette-forest);
+  --color-primary-dark: #28311a;
+  --color-on-primary: var(--palette-cream);
+  --color-accent: var(--palette-sage);
+  --color-border: #c8b38d;
+  --color-border-strong: #a9906b;
+  --color-nav-pill: #d3c8ad;
+  --color-chip: var(--palette-sand);
+  --color-tinted: #d8cfb6;
+  --color-success: var(--palette-sage);
+  --color-success-ring: rgb(136 144 99 / 24%);
+  --color-danger: #8f3f2b;
+  --color-danger-ring: rgb(143 63 43 / 18%);
+  --color-overlay: rgb(53 64 36 / 62%);
+  --color-hero-text: var(--palette-cream);
+  --color-hero-scrim-strong: rgb(53 64 36 / 92%);
+  --color-hero-scrim-mid: rgb(53 64 36 / 72%);
+  --color-hero-scrim-soft: rgb(76 61 25 / 22%);
+  --color-hero-fade-clear: rgb(229 215 196 / 0%);
+  --color-hero-fade-mid: rgb(229 215 196 / 55%);
+  --color-hero-pill-bg: rgb(229 215 196 / 14%);
+  --color-hero-pill-border: rgb(229 215 196 / 36%);
+
+  --color-room-text: var(--palette-cream);
+  --color-room-text-muted: rgb(229 215 196 / 80%);
+  --color-room-eyebrow: var(--palette-sand);
+  --color-room-scrim-strong: rgb(53 64 36 / 94%);
+  --color-room-scrim-mid: rgb(53 64 36 / 68%);
+  --color-room-scrim-soft: rgb(53 64 36 / 16%);
+  --color-room-scrim-top: rgb(53 64 36 / 58%);
+  --color-room-scrim-bottom: rgb(53 64 36 / 78%);
+  --color-room-glass: rgb(53 64 36 / 52%);
+  --color-room-glass-strong: rgb(53 64 36 / 72%);
+  --color-room-glass-border: rgb(229 215 196 / 24%);
+  --color-room-shadow: rgb(40 49 26 / 26%);
 
   --radius-sm: 10px;
   --radius-md: 16px;
@@ -65,9 +89,10 @@
   --space-16: 4rem;
   --space-20: 5rem;
 
-  --shadow-card: 0 8px 28px rgb(54 61 49 / 5%);
-  --shadow-card-hover: 0 6px 18px rgb(53 67 50 / 8%);
-  --shadow-card-lift: 0 10px 24px rgb(53 67 50 / 8%);
+  --shadow-card: 0 8px 28px rgb(76 61 25 / 8%);
+  --shadow-card-hover: 0 6px 18px rgb(76 61 25 / 12%);
+  --shadow-card-lift: 0 10px 24px rgb(76 61 25 / 12%);
+  --shadow-room-card: 0 22px 54px var(--color-room-shadow);
   --motion-fast: 150ms;
 
   --content-width: 1200px;

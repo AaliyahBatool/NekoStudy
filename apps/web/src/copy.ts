@@ -12,6 +12,11 @@ export const copy = {
     plural: 'cottages',
     Singular: 'Cottage',
     Plural: 'Cottages',
+    eyebrow: 'Cottage',
+    loading: 'Loading cottage…',
+    connecting: 'Connecting to cottage…',
+    reconnecting: 'Connection lost. Reconnecting…',
+    neighboursLabel: 'Neighbours in this cottage',
   },
   member: {
     singular: 'neighbour',
@@ -19,6 +24,11 @@ export const copy = {
     Singular: 'Neighbour',
     Plural: 'Neighbours',
     hostLabel: 'Host',
+    status: {
+      focusing: 'Focusing',
+      break: 'On a tea break',
+      away: 'Away',
+    },
   },
   invite: {
     singular: 'door key',
