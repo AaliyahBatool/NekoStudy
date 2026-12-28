@@ -1,0 +1,14 @@
+.banner {
+  margin-bottom: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  background: var(--color-nav-pill);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+}
+
+.banner p {
+  margin: 0;
+}
