@@ -46,15 +46,10 @@
   --color-room-text: var(--palette-cream);
   --color-room-text-muted: rgb(229 215 196 / 80%);
   --color-room-eyebrow: var(--palette-sand);
-  --color-room-scrim-strong: rgb(53 64 36 / 94%);
-  --color-room-scrim-mid: rgb(53 64 36 / 68%);
-  --color-room-scrim-soft: rgb(53 64 36 / 16%);
-  --color-room-scrim-top: rgb(53 64 36 / 58%);
-  --color-room-scrim-bottom: rgb(53 64 36 / 78%);
-  --color-room-glass: rgb(53 64 36 / 52%);
-  --color-room-glass-strong: rgb(53 64 36 / 72%);
-  --color-room-glass-border: rgb(229 215 196 / 24%);
-  --color-room-shadow: rgb(40 49 26 / 26%);
+  --color-room-glass: rgb(53 64 36 / 58%);
+  --color-room-glass-strong: rgb(53 64 36 / 76%);
+  --color-room-glass-border: rgb(229 215 196 / 28%);
+  --color-room-shadow: rgb(40 49 26 / 45%);
 
   --radius-sm: 10px;
   --radius-md: 16px;

@@ -168,7 +168,6 @@ export function CottagePage() {
       <main className={styles.statePage}>
         <div aria-hidden="true" className={styles.scene}>
           <img alt="" className={styles.sceneMedia} src={room.scene.thumbnailUrl} />
-          <div className={styles.sceneScrim} />
         </div>
 
         <section className={styles.closedCard} aria-labelledby="closed-cottage-title">
@@ -203,7 +202,6 @@ export function CottagePage() {
           poster={room.scene.thumbnailUrl}
           src={room.scene.assetUrl}
         />
-        <div className={styles.sceneScrim} />
       </div>
 
       <header className={styles.topbar}>
