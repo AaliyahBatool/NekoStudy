@@ -24,3 +24,6 @@ Record the source and licence for every asset used by NekoStudy before public re
 | Thumbnail: Cloudy Sky (`thumbnails/sky.jpg`)              | TODO   | TODO    | TODO |
 | Fonts                                                     | TODO   | TODO    | TODO |
 | Mascot and logo                                           | TODO   | TODO    | TODO |
+| Hero background (`apps/web/src/assets/hero-bg.jpg`)       | TODO   | TODO    | TODO |
+| Logo (`apps/web/src/assets/logo-neko.png`)                | TODO   | TODO    | TODO |
+| Neko avatar (`apps/web/src/assets/neko-avatar.png`)       | TODO   | TODO    | TODO |

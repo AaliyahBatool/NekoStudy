@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, LoaderCircle, MapPin } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 
@@ -8,8 +9,13 @@ import { copy } from '../copy';
 import { CottageActions } from '../components/CottageActions';
 import { DoorKeyPanel } from '../components/DoorKeyPanel';
 import { ApiError, getRoom } from '../lib/api-client';
+import styles from './CottagePage.module.css';
 
 type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'error';
+
+function neighbourCount(count: number) {
+  return `${count} ${count === 1 ? copy.member.singular : copy.member.plural}`;
+}
 
 export function CottagePage() {
   const { roomId = '' } = useParams();
@@ -134,8 +140,11 @@ export function CottagePage() {
 
   if (roomQuery.isPending) {
     return (
-      <main className="cottage-loading" role="status">
-        Loading cottage…
+      <main className={styles.statePage}>
+        <div className={styles.stateCard} role="status">
+          <LoaderCircle aria-hidden="true" className={styles.spinner} size={20} />
+          <p>{copy.room.loading}</p>
+        </div>
       </main>
     );
   }
@@ -145,8 +154,10 @@ export function CottagePage() {
       roomQuery.error instanceof ApiError ? roomQuery.error.message : copy.errors.unexpected;
 
     return (
-      <main className="cottage-loading" role="alert">
-        {message}
+      <main className={styles.statePage}>
+        <div className={`${styles.stateCard} ${styles.stateCardAlert}`} role="alert">
+          <p>{message}</p>
+        </div>
       </main>
     );
   }
@@ -154,78 +165,117 @@ export function CottagePage() {
   const { room } = roomQuery.data;
   if (room.closedAt && !room.isOwner) {
     return (
-      <main className="cottage-loading">
-        <section aria-labelledby="closed-cottage-title">
-          <p className="eyebrow">{room.name}</p>
-          <h1 id="closed-cottage-title">{copy.home.closedCottageTitle}</h1>
-          <p>{copy.home.closedCottageDescription}</p>
-          <Link className="text-button" to="/">
+      <main className={styles.statePage}>
+        <div aria-hidden="true" className={styles.scene}>
+          <img alt="" className={styles.sceneMedia} src={room.scene.thumbnailUrl} />
+        </div>
+
+        <section className={styles.closedCard} aria-labelledby="closed-cottage-title">
+          <p className={styles.closedEyebrow}>{room.name}</p>
+          <h1 className={styles.closedTitle} id="closed-cottage-title">
+            {copy.home.closedCottageTitle}
+          </h1>
+          <p className={styles.closedDescription}>{copy.home.closedCottageDescription}</p>
+          <Link className={styles.primaryLink} to="/">
+            <ArrowLeft aria-hidden="true" size={16} />
             {copy.home.homeButton}
           </Link>
         </section>
       </main>
     );
   }
+
   const memberCount = snapshot
-    ? `${snapshot.members.length} here · ${room.memberCount} ${copy.member.plural}`
-    : `${room.memberCount} ${copy.member.plural}`;
+    ? `${snapshot.members.length} here · ${neighbourCount(room.memberCount)}`
+    : neighbourCount(room.memberCount);
+  const isClosed = Boolean(room.closedAt);
 
   return (
-    <main className="cottage-page">
-      <video
-        autoPlay={!prefersReducedMotion}
-        className="cottage-background"
-        loop
-        muted
-        playsInline
-        poster={room.scene.thumbnailUrl}
-        src={room.scene.assetUrl}
-        aria-hidden="true"
-      />
-
-      <div className="cottage-overlay" aria-hidden="true" />
-
-      <section className="cottage-content">
-        <Link className="cottage-home-link" to="/">
-          ← {copy.brand.name}
-        </Link>
-        <p className="eyebrow">{room.scene.name}</p>
-        <h1>{room.name}</h1>
-        <p>{memberCount}</p>
-
-        {!room.closedAt && connectionStatus === 'connecting' && (
-          <p role="status">Connecting to cottage…</p>
-        )}
-        {!room.closedAt && connectionStatus === 'reconnecting' && (
-          <p role="status">Connection lost. Reconnecting…</p>
-        )}
-        {!room.closedAt && connectionStatus === 'error' && socketError && (
-          <p role="alert">{socketError}</p>
-        )}
-
-        {snapshot && (
-          <ul aria-label="Neighbours in this cottage">
-            {snapshot.members.map((member) => (
-              <li key={member.userId}>
-                <span>{member.displayName}</span>{' '}
-                {snapshot.hostId === member.userId && (
-                  <span className="cottage-host-label">{copy.member.hostLabel}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {room.isOwner && room.inviteUrl && (
-          <DoorKeyPanel inviteUrl={room.inviteUrl} closedAt={room.closedAt} />
-        )}
-        <CottageActions
-          roomId={room.id}
-          roomName={room.name}
-          isOwner={room.isOwner}
-          closedAt={room.closedAt}
+    <main className={styles.page}>
+      <div aria-hidden="true" className={styles.scene}>
+        <video
+          autoPlay={!prefersReducedMotion}
+          className={styles.sceneMedia}
+          loop
+          muted
+          playsInline
+          poster={room.scene.thumbnailUrl}
+          src={room.scene.assetUrl}
         />
-      </section>
+      </div>
+
+      <header className={styles.topbar}>
+        <Link className={styles.backLink} to="/">
+          <ArrowLeft aria-hidden="true" size={16} />
+          {copy.brand.name}
+        </Link>
+        <p className={styles.viewTag}>
+          <MapPin aria-hidden="true" size={14} />
+          <span className={styles.viewName}>{room.scene.name}</span>
+        </p>
+      </header>
+
+      <div className={styles.stage}>
+        <section className={styles.intro} aria-labelledby="cottage-title">
+          <p className={styles.eyebrow}>{copy.room.eyebrow}</p>
+          <h1 className={styles.title} id="cottage-title">
+            {room.name}
+          </h1>
+          <p className={styles.memberCount}>{memberCount}</p>
+
+          {isClosed && <p className={styles.closedBadge}>{copy.home.closedCottageBadge}</p>}
+
+          {!isClosed && connectionStatus === 'connecting' && (
+            <p className={styles.status} role="status">
+              {copy.room.connecting}
+            </p>
+          )}
+          {!isClosed && connectionStatus === 'reconnecting' && (
+            <p className={styles.status} role="status">
+              {copy.room.reconnecting}
+            </p>
+          )}
+          {!isClosed && connectionStatus === 'error' && socketError && (
+            <p className={`${styles.status} ${styles.statusAlert}`} role="alert">
+              {socketError}
+            </p>
+          )}
+
+          {snapshot && (
+            <div className={styles.neighbours}>
+              <p className={styles.neighboursLabel}>{copy.member.Plural}</p>
+              <ul aria-label={copy.room.neighboursLabel} className={styles.members}>
+                {snapshot.members.map((member) => (
+                  <li className={styles.member} key={member.userId}>
+                    <span
+                      aria-label={copy.member.status[member.status]}
+                      className={styles.memberMark}
+                      data-status={member.status}
+                      role="img"
+                    />
+                    <span className={styles.memberName}>{member.displayName}</span>{' '}
+                    {snapshot.hostId === member.userId && (
+                      <span className={styles.hostLabel}>{copy.member.hostLabel}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        <div className={styles.tools}>
+          {room.isOwner && room.inviteUrl && (
+            <DoorKeyPanel inviteUrl={room.inviteUrl} closedAt={room.closedAt} />
+          )}
+          <CottageActions
+            roomId={room.id}
+            roomName={room.name}
+            isOwner={room.isOwner}
+            closedAt={room.closedAt}
+          />
+        </div>
+      </div>
     </main>
   );
 }

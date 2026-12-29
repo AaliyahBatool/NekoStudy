@@ -1,0 +1,237 @@
+.header {
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-background);
+}
+
+.inner {
+  display: grid;
+  width: min(100% - 2 * var(--page-gutter), var(--content-width));
+  min-height: var(--header-height);
+  margin: 0 auto;
+  align-items: center;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.brand {
+  display: inline-flex;
+  border-radius: var(--radius-button);
+  justify-self: start;
+}
+
+.brand:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.logo {
+  display: block;
+  width: 10.5rem;
+  height: 2.75rem;
+  border-radius: var(--radius-button);
+  object-fit: cover;
+  object-position: center;
+}
+
+.nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  justify-self: center;
+}
+
+.navLink {
+  display: inline-flex;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.navLink:hover {
+  background: var(--color-chip);
+  color: var(--color-text);
+}
+
+.navLink:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.active,
+.active:hover {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.account {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-4);
+  justify-self: end;
+}
+
+.user {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.avatar {
+  display: grid;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-nav-pill);
+  color: var(--color-primary-dark);
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.userText {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.userName {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.userEmail {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signOut {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.signOut:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary-dark);
+}
+
+.signOut:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.signOut:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.error {
+  width: min(100% - 2 * var(--page-gutter), var(--content-width));
+  margin: 0 auto;
+  padding: var(--space-2) 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+}
+
+@media (max-width: 1080px) {
+  .userEmail {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .inner {
+    row-gap: var(--space-2);
+    padding: var(--space-3) 0;
+    grid-template-areas:
+      'brand account'
+      'nav nav';
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+
+  .brand {
+    grid-area: brand;
+  }
+
+  .logo {
+    width: 8.5rem;
+    height: 2.25rem;
+  }
+
+  .nav {
+    width: 100%;
+    flex-wrap: wrap;
+    grid-area: nav;
+    justify-content: center;
+  }
+
+  .navLink {
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--font-size-small);
+  }
+
+  .account {
+    gap: var(--space-2);
+    grid-area: account;
+  }
+
+  .user {
+    gap: var(--space-2);
+  }
+
+  .avatar {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.875rem;
+  }
+
+  .userName {
+    max-width: 6rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .logo {
+    width: 7rem;
+  }
+
+  .userName {
+    max-width: 4.25rem;
+  }
+}

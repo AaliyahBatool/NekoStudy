@@ -1,26 +1,294 @@
-.cottageGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: var(--space-4);
+.page {
+  min-height: 100vh;
 }
 
-.sceneCardButton {
-  display: block;
-  width: 100%;
-  padding: 0;
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
+.container {
+  width: min(100% - 2 * var(--page-gutter), var(--content-width));
+  margin: 0 auto;
+  padding: var(--space-12) 0 var(--space-20);
 }
 
-.sceneCardButton :global(.scene-image-wrap) {
-  display: block;
+.section {
+  margin-bottom: var(--section-gap);
 }
 
-.sceneName {
-  overflow: hidden;
+.anchored {
+  scroll-margin-top: var(--space-6);
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-6);
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-2);
+  color: var(--color-primary);
+  font-size: var(--font-size-eyebrow);
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-eyebrow);
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-section-title);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.sectionSubtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+}
+
+.sceneCount {
+  margin-left: auto;
+  color: var(--color-text-muted);
   font-size: var(--font-size-small);
-  font-weight: 650;
-  text-overflow: ellipsis;
+  line-height: 1.5;
   white-space: nowrap;
+}
+
+.createGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.primaryButton {
+  display: inline-flex;
+  min-height: var(--control-height);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-button);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  cursor: pointer;
+  font-size: var(--font-size-body);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+}
+
+.primaryButton:hover:not(:disabled) {
+  border-color: var(--color-primary-dark);
+  background: var(--color-primary-dark);
+}
+
+.primaryButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.primaryButton:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.limitMessage {
+  max-width: 16rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.4;
+  text-align: right;
+}
+
+.cottageGrid,
+.sceneGrid {
+  display: grid;
+  gap: var(--cottage-grid-gap);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sceneGrid {
+  gap: var(--scene-grid-gap);
+}
+
+.skeleton {
+  min-height: 13.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-muted);
+}
+
+.status {
+  margin: 0 0 var(--space-6);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+}
+
+.errorPanel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+}
+
+.errorPanel p {
+  margin: 0;
+}
+
+.retryButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--color-primary-dark);
+  cursor: pointer;
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: 1.4;
+  transition: background-color var(--motion-fast) ease;
+}
+
+.retryButton:hover {
+  background: var(--color-chip);
+}
+
+.retryButton:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.emptyState {
+  display: flex;
+  min-height: 6.5rem;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.emptyIcon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-chip);
+  color: var(--color-primary);
+}
+
+.emptyTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.emptyHint {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+}
+
+.twoColumn {
+  display: grid;
+  align-items: stretch;
+  gap: var(--cottage-grid-gap);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+.joinedPanel {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-7);
+  border-radius: var(--radius-card);
+  background: var(--color-tinted);
+}
+
+.joinedList {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+}
+
+.joinedEmpty {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.6;
+}
+
+@media (max-width: 1199px) {
+  .cottageGrid,
+  .sceneGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 899px) {
+  .twoColumn {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 699px) {
+  .container {
+    padding: var(--space-10) 0 var(--space-16);
+  }
+
+  .cottageGrid,
+  .sceneGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .sectionHeading {
+    align-items: flex-start;
+  }
+
+  .createGroup {
+    align-items: flex-start;
+  }
+
+  .limitMessage {
+    text-align: left;
+  }
+
+  .joinedPanel {
+    padding: var(--space-6);
+  }
+
+  .joinedList {
+    grid-template-columns: 1fr;
+  }
 }
