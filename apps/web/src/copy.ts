@@ -12,6 +12,11 @@ export const copy = {
     plural: 'cottages',
     Singular: 'Cottage',
     Plural: 'Cottages',
+    eyebrow: 'Cottage',
+    loading: 'Loading cottage…',
+    connecting: 'Connecting to cottage…',
+    reconnecting: 'Connection lost. Reconnecting…',
+    neighboursLabel: 'Neighbours in this cottage',
   },
   member: {
     singular: 'neighbour',
@@ -19,6 +24,11 @@ export const copy = {
     Singular: 'Neighbour',
     Plural: 'Neighbours',
     hostLabel: 'Host',
+    status: {
+      focusing: 'Focusing',
+      break: 'On a tea break',
+      away: 'Away',
+    },
   },
   invite: {
     singular: 'door key',
@@ -54,6 +64,9 @@ export const copy = {
     home: 'Home',
     stats: 'Stats',
     settings: 'Settings',
+    primaryLabel: 'Main navigation',
+    dashboard: 'Dashboard',
+    windowViews: 'Window views',
   },
   home: {
     eyebrow: {
@@ -64,6 +77,10 @@ export const copy = {
     },
     greeting: 'Welcome to your little corner.',
     subtitle: 'Find a quiet view and settle into your work.',
+    welcomeBack: 'WELCOME BACK',
+    openCottage: 'Open My Cottage',
+    heroImageAlt:
+      'A small cottage tucked among sunlit forest trees, with a stone lantern beside the path.',
     myRooms: 'My cottages',
     joinedRooms: 'Joined cottages',
     createCottageTitle: 'Make a new cottage',
@@ -111,6 +128,12 @@ export const copy = {
     continueStudying: 'Continue studying',
     chooseScene: 'Choose a window view',
     chooseSceneDescription: 'Pick a backdrop for your next study session.',
+    sceneCount: (count: number) => `${count} ${count === 1 ? 'view' : 'views'}`,
+    reminder: {
+      eyebrow: 'A GENTLE REMINDER',
+      text: 'Slow growth is still growth.',
+      avatarAlt: 'Neko, the NekoStudy cat, curled inside a painted circle.',
+    },
     emptyScenes: 'No window views are available right now.',
     loadingScenes: 'Preparing your window views…',
     sceneError: 'We could not load the window views.',

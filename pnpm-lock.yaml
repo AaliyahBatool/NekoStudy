@@ -123,6 +123,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource/dm-sans':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/lora':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@nekostudy/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -432,6 +438,12 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource/dm-sans@6.0.0':
+    resolution: {integrity: sha512-tJpDmJmDdjs0IE7RGnELmZOhITiBtoemL6HOvcaD6Li3+itQkPRpCdyTbaQhIY/T+tKg4uyr7TvY1Eo0A+YWAg==}
+
+  '@fontsource/lora@6.0.1':
+    resolution: {integrity: sha512-2d6tqOPnzYKLmcR5EI85WL/dIgwV4fB2Had3R1BAK7Icx1xGpJqOvmBaRKRSFOxjpk9sDCbQ/nFlIb5b3p9gVw==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2769,6 +2781,10 @@ snapshots:
   '@exodus/bytes@1.16.0(@noble/hashes@1.8.0)':
     optionalDependencies:
       '@noble/hashes': 1.8.0
+
+  '@fontsource/dm-sans@6.0.0': {}
+
+  '@fontsource/lora@6.0.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

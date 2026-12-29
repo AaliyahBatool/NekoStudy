@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MAX_OWNED_ROOMS } from '@nekostudy/shared';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, type MemoryRouterProps } from 'react-router-dom';
 
+import cardStyles from '../../components/CottageCard.module.css';
 import { copy, text } from '../../copy';
 import { HomePage } from '../HomePage';
 
@@ -42,120 +44,119 @@ const scenes = [
   },
 ];
 
+const session = {
+  user: {
+    id: 'user-1',
+    email: 'student@example.com',
+    displayName: 'Study Neighbour',
+    timezone: 'UTC',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  ownedRoomCount: 2,
+};
+
 type FetchMock = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
-function createDashboardFetchMock(options: { roomLimit?: boolean } = {}) {
+interface FetchMockOptions {
+  roomLimit?: boolean;
+  ownedRoomCount?: number;
+  joinedRoomCount?: number;
+}
+
+function jsonResponse(body: unknown, status = 200) {
+  return Promise.resolve(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+}
+
+function roomScene(index: number) {
+  const scene = scenes[index % scenes.length];
+
+  return {
+    name: scene.name,
+    assetUrl: `/assets/${scene.id}.mp4`,
+    thumbnailUrl: scene.thumbnailUrl,
+    ambientAudioUrl: null,
+  };
+}
+
+function createDashboardFetchMock(options: FetchMockOptions = {}) {
+  const ownedRoomCount = options.ownedRoomCount ?? 2;
+  const joinedRoomCount = options.joinedRoomCount ?? 1;
+
+  // The API lists the newest cottage first, so the oldest owned cottage comes last.
+  const ownedRooms = Array.from({ length: ownedRoomCount }, (_, index) => {
+    const isOldest = index === ownedRoomCount - 1;
+
+    return {
+      id: isOldest ? 'owned-cottage' : `owned-cottage-${index + 1}`,
+      name: isOldest ? 'My Quiet Cottage' : `Owned Cottage ${index + 1}`,
+      isOwner: true,
+      memberCount: index + 1,
+      closedAt: null,
+      scene: roomScene(index),
+    };
+  });
+
+  const joinedRooms = Array.from({ length: joinedRoomCount }, (_, index) => ({
+    id: index === 0 ? 'joined-cottage' : `joined-cottage-${index + 1}`,
+    name: index === 0 ? 'Study Friends Cottage' : `Joined Cottage ${index + 1}`,
+    isOwner: false,
+    memberCount: 3,
+    closedAt: null,
+    scene: roomScene(3),
+  }));
+
   const implementation: FetchMock = (input, init) => {
     const requestUrl =
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
+    if (requestUrl === '/api/v1/me') {
+      return jsonResponse({ ...session, ownedRoomCount });
+    }
+
     if (requestUrl === '/api/v1/rooms' && init?.method === 'POST') {
       if (options.roomLimit) {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              error: {
-                code: 'ROOM_LIMIT',
-                message: 'You can own up to five cottages.',
-              },
-            }),
-            {
-              status: 409,
-              headers: { 'Content-Type': 'application/json' },
+        return jsonResponse(
+          {
+            error: {
+              code: 'ROOM_LIMIT',
+              message: 'You can own up to five cottages.',
             },
-          ),
+          },
+          409,
         );
       }
 
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            room: {
-              id: 'created-cottage',
-              name: 'Quiet Study Nook',
-              isOwner: true,
-              memberCount: 1,
-              closedAt: null,
-              scene: {
-                name: 'Ocean View',
-                assetUrl: '/assets/ocean-view.mp4',
-                thumbnailUrl: '/assets/ocean-view.jpg',
-                ambientAudioUrl: null,
-              },
+      return jsonResponse(
+        {
+          room: {
+            id: 'created-cottage',
+            name: 'Quiet Study Nook',
+            isOwner: true,
+            memberCount: 1,
+            closedAt: null,
+            scene: {
+              name: 'Ocean View',
+              assetUrl: '/assets/ocean-view.mp4',
+              thumbnailUrl: '/assets/ocean-view.jpg',
+              ambientAudioUrl: null,
             },
-          }),
-          {
-            status: 201,
-            headers: { 'Content-Type': 'application/json' },
           },
-        ),
+        },
+        201,
       );
     }
 
     if (requestUrl === '/api/v1/scenes') {
-      return Promise.resolve(
-        new Response(JSON.stringify(scenes), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      );
+      return jsonResponse(scenes);
     }
 
     if (requestUrl === '/api/v1/rooms') {
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            rooms: [
-              {
-                id: 'owned-cottage',
-                name: 'My Quiet Cottage',
-                isOwner: true,
-                memberCount: 2,
-                closedAt: null,
-                scene: {
-                  name: 'Forest Cabin',
-                  assetUrl: '/assets/forest-cabin.mp4',
-                  thumbnailUrl: '/assets/forest-cabin.jpg',
-                  ambientAudioUrl: null,
-                },
-              },
-              {
-                id: 'joined-cottage',
-                name: 'Study Friends Cottage',
-                isOwner: false,
-                memberCount: 3,
-                closedAt: null,
-                scene: {
-                  name: 'Rainy Library',
-                  assetUrl: '/assets/rainy-library.mp4',
-                  thumbnailUrl: '/assets/rainy-library.jpg',
-                  ambientAudioUrl: null,
-                },
-              },
-            ],
-          }),
-          {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          },
-        ),
-      );
-    }
-
-    if (requestUrl === '/api/v1/health') {
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            status: 'ok',
-            database: 'connected',
-            redis: 'connected',
-          }),
-          {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          },
-        ),
-      );
+      return jsonResponse({ rooms: [...ownedRooms, ...joinedRooms] });
     }
 
     if (requestUrl === '/api/v1/auth/logout') {
@@ -177,28 +178,70 @@ function createQueryClient() {
   });
 }
 
+function renderHomePage(
+  options: { initialEntries?: MemoryRouterProps['initialEntries']; withRoomRoute?: boolean } = {},
+) {
+  const queryClient = createQueryClient();
+  const routes = options.withRoomRoute ? (
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/rooms/:roomId" element={<h1>Cottage opened</h1>} />
+    </Routes>
+  ) : (
+    <HomePage />
+  );
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={options.initialEntries}>{routes}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  return queryClient;
+}
+
 describe('HomePage', () => {
-  it('renders scenes and connected service status from the API', async () => {
+  it('renders the header, hero, cottages and window views from the API', async () => {
     const fetchMock = createDashboardFetchMock();
     vi.stubGlobal('fetch', fetchMock);
 
-    const queryClient = createQueryClient();
-
-    render(
-      <MemoryRouter>
-        <QueryClientProvider client={queryClient}>
-          <HomePage />
-        </QueryClientProvider>
-      </MemoryRouter>,
-    );
+    const queryClient = renderHomePage();
 
     expect(await screen.findByText('Forest Cabin')).toBeTruthy();
     expect(screen.getByText('Ocean View')).toBeTruthy();
     expect(screen.getByText('Quiet Cafe')).toBeTruthy();
     expect(screen.getByText('Rainy Library')).toBeTruthy();
-    expect(screen.getByText(copy.status.connected)).toBeTruthy();
+    expect(screen.getByText(copy.home.sceneCount(scenes.length))).toBeTruthy();
 
-    expect(document.querySelectorAll('.scene-card')).toHaveLength(4);
+    expect(await screen.findByText(session.user.displayName)).toBeTruthy();
+    expect(screen.getByText(session.user.email)).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: copy.navigation.dashboard }).getAttribute('aria-current'),
+    ).toBe('page');
+
+    const windowViewsLink = screen.getByRole('link', { name: copy.navigation.windowViews });
+    expect(windowViewsLink.getAttribute('href')).toBe('#window-views');
+    expect(document.getElementById('window-views')).toBeTruthy();
+
+    expect(screen.getByRole('heading', { name: copy.home.greeting })).toBeTruthy();
+    expect(
+      (await screen.findByRole('link', { name: copy.home.openCottage })).getAttribute('href'),
+    ).toBe('/rooms/owned-cottage');
+
+    queryClient.clear();
+  });
+
+  it('tints the oldest owned cottage as the default one', async () => {
+    const fetchMock = createDashboardFetchMock();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const queryClient = renderHomePage();
+
+    const defaultCard = await screen.findByRole('link', { name: /My Quiet Cottage/ });
+    const otherCard = screen.getByRole('link', { name: /Owned Cottage 1/ });
+
+    expect(defaultCard.className.split(' ')).toContain(cardStyles.tinted);
+    expect(otherCard.className.split(' ')).not.toContain(cardStyles.tinted);
 
     queryClient.clear();
   });
@@ -259,17 +302,9 @@ describe('HomePage', () => {
       const fetchMock = createDashboardFetchMock();
       vi.stubGlobal('fetch', fetchMock);
 
-      const queryClient = createQueryClient();
-
-      render(
-        <MemoryRouter initialEntries={[{ pathname: '/', state: { notice } }]}>
-          <QueryClientProvider client={queryClient}>
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-            </Routes>
-          </QueryClientProvider>
-        </MemoryRouter>,
-      );
+      const queryClient = renderHomePage({
+        initialEntries: [{ pathname: '/', state: { notice } }],
+      });
 
       const noticeElement = await screen.findByText(notice);
       expect(noticeElement.parentElement?.getAttribute('role')).toBe('status');
@@ -282,15 +317,7 @@ describe('HomePage', () => {
     const fetchMock = createDashboardFetchMock();
     vi.stubGlobal('fetch', fetchMock);
 
-    const queryClient = createQueryClient();
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <HomePage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    const queryClient = renderHomePage();
 
     const ownedHeading = await screen.findByRole('heading', {
       name: copy.home.myRooms,
@@ -305,14 +332,18 @@ describe('HomePage', () => {
       throw new Error('Could not find the cottage sections.');
     }
 
-    const ownedCard = await within(ownedSection).findByRole('link', {
+    const defaultCard = await within(ownedSection).findByRole('link', {
       name: /My Quiet Cottage/,
     });
-    const joinedCard = await within(joinedSection).findByRole('link', {
+    const newestOwnedCard = within(ownedSection).getByRole('link', {
+      name: /Owned Cottage 1/,
+    });
+    const joinedCard = within(joinedSection).getByRole('link', {
       name: /Study Friends Cottage/,
     });
 
-    expect(ownedCard.getAttribute('href')).toBe('/rooms/owned-cottage');
+    expect(defaultCard.getAttribute('href')).toBe('/rooms/owned-cottage');
+    expect(newestOwnedCard.getAttribute('href')).toBe('/rooms/owned-cottage-1');
     expect(joinedCard.getAttribute('href')).toBe('/rooms/joined-cottage');
 
     expect(within(ownedSection).queryByRole('link', { name: /Study Friends Cottage/ })).toBeNull();
@@ -321,21 +352,24 @@ describe('HomePage', () => {
     queryClient.clear();
   });
 
+  it('hides the hero button and shows empty states when the user has no cottages', async () => {
+    const fetchMock = createDashboardFetchMock({ ownedRoomCount: 0, joinedRoomCount: 0 });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const queryClient = renderHomePage();
+
+    expect(await screen.findByText(copy.home.noRooms)).toBeTruthy();
+    expect(screen.getByText(copy.home.noJoinedRooms)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: copy.home.openCottage })).toBeNull();
+
+    queryClient.clear();
+  });
+
   it('creates a cottage with the selected window view and opens it', async () => {
     const fetchMock = createDashboardFetchMock();
     vi.stubGlobal('fetch', fetchMock);
-    const queryClient = createQueryClient();
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/']}>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/rooms/:roomId" element={<h1>Cottage opened</h1>} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    const queryClient = renderHomePage({ initialEntries: ['/'], withRoomRoute: true });
 
     const createButton = await screen.findByRole('button', { name: text.createRoom });
     await waitFor(() => expect(createButton.hasAttribute('disabled')).toBe(false));
@@ -369,15 +403,8 @@ describe('HomePage', () => {
   it('opens the create modal with a clicked window view selected', async () => {
     const fetchMock = createDashboardFetchMock();
     vi.stubGlobal('fetch', fetchMock);
-    const queryClient = createQueryClient();
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <HomePage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    const queryClient = renderHomePage();
 
     fireEvent.click(
       await screen.findByRole('button', {
@@ -395,15 +422,8 @@ describe('HomePage', () => {
   it('shows a helpful message when the cottage limit is reached', async () => {
     const fetchMock = createDashboardFetchMock({ roomLimit: true });
     vi.stubGlobal('fetch', fetchMock);
-    const queryClient = createQueryClient();
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <HomePage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    const queryClient = renderHomePage();
 
     const createButton = await screen.findByRole('button', { name: text.createRoom });
     await waitFor(() => expect(createButton.hasAttribute('disabled')).toBe(false));
@@ -415,6 +435,21 @@ describe('HomePage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: text.createRoom }));
 
     expect((await within(dialog).findByRole('alert')).textContent).toBe(copy.home.roomLimitReached);
+    queryClient.clear();
+  });
+
+  it('disables the create button and explains why when the cottage limit is reached', async () => {
+    const fetchMock = createDashboardFetchMock({ ownedRoomCount: MAX_OWNED_ROOMS });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const queryClient = renderHomePage();
+
+    const createButton = await screen.findByRole('button', { name: text.createRoom });
+    await waitFor(() => expect(createButton.hasAttribute('disabled')).toBe(true));
+
+    const limitMessage = screen.getByText(copy.home.roomLimitReached);
+    expect(createButton.getAttribute('aria-describedby')).toBe(limitMessage.id);
+
     queryClient.clear();
   });
 });

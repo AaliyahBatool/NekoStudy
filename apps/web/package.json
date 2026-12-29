@@ -11,6 +11,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource/dm-sans": "^6.0.0",
+    "@fontsource/lora": "^6.0.1",
     "@nekostudy/shared": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "lucide-react": "^1.83.0",
