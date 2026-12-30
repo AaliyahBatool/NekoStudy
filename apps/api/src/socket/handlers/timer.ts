@@ -37,40 +37,59 @@ export function registerTimerHandler(io: AppSocketServer, socket: AppSocket): vo
       return;
     }
 
-    void applyTimerAction(userId, action, result.data)
-      .then(({ timer, reason }) => {
-        io.to(`room:${result.data.roomId}`).emit('timer:state', {
-          roomId: result.data.roomId,
-          timer,
-          reason,
-          serverTime: new Date().toISOString(),
-        });
-        ack({ ok: true, timer });
-      })
-      .catch((error: unknown) => {
-        if (error instanceof TimerError) {
+    void (async () => {
+      let outcome: Awaited<ReturnType<typeof applyTimerAction>>;
+
+      try {
+        outcome = await applyTimerAction(userId, action, result.data);
+      } catch (error) {
+        try {
+          if (error instanceof TimerError) {
+            ack({
+              ok: false,
+              error: {
+                code: error.code,
+                message: error.message,
+              },
+            });
+            return;
+          }
+
+          logger.error(
+            { err: error, userId, roomId: result.data.roomId, socketId: socket.id, action },
+            'Timer action failed',
+          );
           ack({
             ok: false,
             error: {
-              code: error.code,
-              message: error.message,
+              code: 'INTERNAL',
+              message: 'An unexpected error occurred',
             },
           });
-          return;
+        } catch (ackError) {
+          logger.error(
+            { err: ackError, userId, roomId: result.data.roomId, socketId: socket.id, action },
+            'Timer action error acknowledgement failed',
+          );
         }
+        return;
+      }
 
+      try {
+        io.to(`room:${result.data.roomId}`).emit('timer:state', {
+          roomId: result.data.roomId,
+          timer: outcome.timer,
+          reason: outcome.reason,
+          serverTime: new Date().toISOString(),
+        });
+        ack({ ok: true, timer: outcome.timer });
+      } catch (error) {
         logger.error(
           { err: error, userId, roomId: result.data.roomId, socketId: socket.id, action },
-          'Timer action failed',
+          'Timer action succeeded but its response could not be sent',
         );
-        ack({
-          ok: false,
-          error: {
-            code: 'INTERNAL',
-            message: 'An unexpected error occurred',
-          },
-        });
-      });
+      }
+    })();
   };
 
   socket.on('timer:start', (payload, ack) => {
