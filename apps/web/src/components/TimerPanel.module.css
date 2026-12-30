@@ -1,0 +1,77 @@
+.panel {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: 1px solid var(--color-room-glass-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-room-glass);
+  box-shadow: var(--shadow-room-card);
+  color: var(--color-room-text);
+  text-align: center;
+  backdrop-filter: blur(18px);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--color-room-eyebrow);
+  font-size: var(--font-size-eyebrow);
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-eyebrow);
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.countdown {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: clamp(3rem, 8vw, 5rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.round,
+.hostNote,
+.notice {
+  margin: 0;
+  color: var(--color-room-text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.controls button {
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-room-glass-border);
+  border-radius: var(--radius-button);
+  background: var(--color-room-glass-strong);
+  color: var(--color-room-text);
+  font: inherit;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.controls button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.controls button:focus-visible {
+  outline: 3px solid var(--color-room-text);
+  outline-offset: 2px;
+}
+
+.notice {
+  color: var(--color-room-eyebrow);
+}
