@@ -28,6 +28,8 @@ import {
 } from './services/presence/cleanup-worker.js';
 
 import { registerRoomLeaveHandler } from './socket/handlers/room-leave.js';
+import { registerTimerHandler } from './socket/handlers/timer.js';
+import { cancelAllTimers, recoverTimers } from './services/timer/timer-scheduler.js';
 
 import { clearStalePresence } from './services/presence/startup-cleanup.js';
 import type { AppSocket } from './types/socket.js';
@@ -110,6 +112,7 @@ io.on('connection', (socket) => {
   registerTimeSyncHandler(socket);
   registerRoomJoinHandler(io, socket);
   registerRoomLeaveHandler(io, socket);
+  registerTimerHandler(io, socket);
 
   logger.debug({ userId, socketId: socket.id }, 'Socket presence registered');
 
@@ -148,6 +151,7 @@ async function shutdown(signal: string): Promise<void> {
 
   isShuttingDown = true;
   logger.info({ signal }, 'Graceful shutdown initiated');
+  cancelAllTimers();
 
   const forceExitTimer = setTimeout(() => {
     logger.fatal('Graceful shutdown timed out. Forcing exit.');
@@ -222,6 +226,7 @@ async function startServer(): Promise<void> {
     await clearStalePresence();
 
     startPresenceCleanupWorker(io);
+    await recoverTimers();
 
     server.listen(env.PORT, () => {
       logger.info({ port: env.PORT }, 'NekoStudy API server is running');
