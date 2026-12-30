@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '../../lib/db.js';
+import { logger } from '../../lib/logger.js';
 import { redis } from '../../lib/redis.js';
 import { closeRoom } from '../rooms/room-service.js';
 import { presenceKeys } from '../presence/keys.js';
@@ -219,6 +220,28 @@ describe('timer scheduler', () => {
     ).toBe(1);
   });
 
+  it('retries a failed completion after two seconds and completes only once', async () => {
+    const fixture = await createFixture();
+    useFakeClock();
+    await setFocusTimer(fixture.roomId, baseTime, 1_000);
+    await redis.set(presenceKeys.roomUsers(fixture.roomId), 'temporary-wrong-type');
+
+    await scheduleTimer(fixture.roomId);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await redis.del(presenceKeys.roomUsers(fixture.roomId));
+    await setPresent(fixture.roomId, fixture.ownerId);
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    const timer = await waitForTimer(fixture.roomId, (value) => value.version === 1);
+    expect(timer.mode).toBe('short_break');
+    expect(timer.version).toBe(1);
+    expect(
+      await prisma.studySession.count({
+        where: { roomId: fixture.roomId, userId: fixture.ownerId },
+      }),
+    ).toBe(1);
+  });
+
   it('cancels the scheduled callback when the host pauses', async () => {
     const fixture = await createFixture();
     useFakeClock();
@@ -259,6 +282,34 @@ describe('timer scheduler', () => {
     expect(setTimeoutSpy.mock.calls.some((call) => call[1] === 5_000)).toBe(true);
     await vi.advanceTimersByTimeAsync(5_000);
     expect((await waitForTimer(running.roomId, (timer) => timer.version === 1)).version).toBe(1);
+  });
+
+  it('continues recovering other rooms when one overdue completion fails', async () => {
+    const failing = await createFixture();
+    const recoverable = await createFixture();
+    useFakeClock();
+    await setFocusTimer(failing.roomId, new Date(baseTime.getTime() - 2_000), 1_000);
+    await setFocusTimer(recoverable.roomId, new Date(baseTime.getTime() - 2_000), 1_000);
+    await redis.set(presenceKeys.roomUsers(failing.roomId), 'temporary-wrong-type');
+    await setPresent(recoverable.roomId, recoverable.ownerId);
+    const errorSpy = vi.spyOn(logger, 'error');
+
+    await recoverTimers();
+
+    const failedTimer = await prisma.roomTimer.findUniqueOrThrow({
+      where: { roomId: failing.roomId },
+    });
+    const recoveredTimer = await prisma.roomTimer.findUniqueOrThrow({
+      where: { roomId: recoverable.roomId },
+    });
+    expect(failedTimer.mode).toBe('focus');
+    expect(failedTimer.version).toBe(0);
+    expect(recoveredTimer.mode).toBe('short_break');
+    expect(recoveredTimer.version).toBe(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ roomId: failing.roomId }),
+      'Timer recovery failed for room',
+    );
   });
 
   it('cancels a scheduled callback when the cottage closes', async () => {

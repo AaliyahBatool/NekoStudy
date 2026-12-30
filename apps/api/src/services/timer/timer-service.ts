@@ -84,18 +84,13 @@ export async function applyTimerAction(
       throw new TimerError('FORBIDDEN', 'Only the current host can control the timer');
     }
 
-    if (input.expectedVersion !== timerRow.version) {
-      throw new TimerError('STALE_STATE', 'Timer state changed. Refresh to get the latest state.');
-    }
-
     const settings = {
       focusMin: room.focusMin,
       shortBreakMin: room.shortBreakMin,
       longBreakMin: room.longBreakMin,
       cyclesBeforeLong: room.cyclesBeforeLong,
     };
-    let timer = toTimerState(timerRow, settings);
-    let completionTimer: TimerState | undefined;
+    const timer = toTimerState(timerRow, settings);
     const now = new Date();
 
     if (
@@ -106,25 +101,20 @@ export async function applyTimerAction(
     ) {
       const completion = await completeTimerInTransaction(tx, input.roomId, now);
       if (completion.status === 'completed') {
-        completionTimer = completion.timer;
-        timer = completion.timer;
+        return { autoCompleted: true, completedTimer: completion.timer };
       }
+
+      throw new TimerError('STALE_STATE', 'Timer state changed. Refresh to get the latest state.');
+    }
+
+    if (input.expectedVersion !== timerRow.version) {
+      throw new TimerError('STALE_STATE', 'Timer state changed. Refresh to get the latest state.');
     }
 
     const result = runAction(action, timer, now);
 
     if (!result.ok) {
-      if (!completionTimer) {
-        throw new TimerError(
-          'INVALID_STATE',
-          'This timer action is not valid in the current state',
-        );
-      }
-
-      return {
-        completionTimer,
-        actionFailed: true,
-      };
+      throw new TimerError('INVALID_STATE', 'This timer action is not valid in the current state');
     }
 
     const nextTimer = result.state;
@@ -142,26 +132,36 @@ export async function applyTimerAction(
       },
     });
 
-    return { timer: nextTimer, reason: result.reason, completionTimer };
+    return { timer: nextTimer, reason: result.reason };
   });
 
-  const nextState = 'timer' in outcome ? outcome.timer : outcome.completionTimer;
-  cancelTimer(input.roomId);
-  if (
-    nextState &&
-    nextState.mode !== 'idle' &&
-    nextState.startedAt !== null &&
-    nextState.pausedAt === null
-  ) {
-    await scheduleTimer(input.roomId);
+  if ('autoCompleted' in outcome) {
+    cancelTimer(input.roomId);
+    const completedTimer = outcome.completedTimer;
+    if (!completedTimer) {
+      throw new TimerError('INTERNAL', 'Completed timer state is unavailable');
+    }
+    if (
+      completedTimer.mode !== 'idle' &&
+      completedTimer.startedAt !== null &&
+      completedTimer.pausedAt === null
+    ) {
+      await scheduleTimer(input.roomId);
+    }
+    throw new TimerError(
+      'STALE_STATE',
+      'The block just finished. Refresh to get the latest state.',
+      completedTimer,
+    );
   }
 
-  if ('actionFailed' in outcome) {
-    throw new TimerError(
-      'INVALID_STATE',
-      'This timer action is not valid in the current state',
-      outcome.completionTimer,
-    );
+  cancelTimer(input.roomId);
+  if (
+    outcome.timer.mode !== 'idle' &&
+    outcome.timer.startedAt !== null &&
+    outcome.timer.pausedAt === null
+  ) {
+    await scheduleTimer(input.roomId);
   }
 
   return outcome;

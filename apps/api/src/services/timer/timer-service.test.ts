@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '../../lib/db.js';
 import { redis } from '../../lib/redis.js';
@@ -173,26 +173,57 @@ describe('timer service', () => {
 
   it('completes an overdue focus block before applying the requested action', async () => {
     const fixture = await createFixture();
-    await setPresent(fixture.roomId, fixture.ownerId);
+    const neighbour = await prisma.user.create({
+      data: {
+        email: `timer-${randomUUID()}@example.com`,
+        passwordHash: 'timer-test-hash',
+        displayName: 'Timer Neighbour',
+        timezone: 'UTC',
+      },
+      select: { id: true },
+    });
+    userIds.add(neighbour.id);
+    await prisma.roomMember.create({ data: { roomId: fixture.roomId, userId: neighbour.id } });
+    await setPresent(fixture.roomId, fixture.ownerId, neighbour.id);
     await setTimer(fixture.roomId, {
       mode: 'focus',
       startedAt: new Date(Date.now() - 26 * 60_000),
       durationMs: 25 * 60_000,
       pausedAt: null,
     });
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
 
-    const result = await applyTimerAction(fixture.ownerId, 'pause', {
+    const actionError: unknown = await applyTimerAction(fixture.ownerId, 'pause', {
       roomId: fixture.roomId,
       expectedVersion: 0,
-    });
+    }).catch((error: unknown) => error);
+    expect(actionError).toBeInstanceOf(TimerError);
+    if (!(actionError instanceof TimerError))
+      throw new Error('Expected an overdue completion error');
+    expect(actionError.code).toBe('STALE_STATE');
+    expect(actionError.message).toBe('The block just finished. Refresh to get the latest state.');
+    expect(actionError.completedTimer).toEqual(
+      expect.objectContaining({ mode: 'short_break', pausedAt: null, version: 1 }),
+    );
     const timer = await prisma.roomTimer.findUniqueOrThrow({ where: { roomId: fixture.roomId } });
 
-    expect(result.reason).toBe('paused');
-    expect(result.completionTimer?.mode).toBe('short_break');
     expect(timer.mode).toBe('short_break');
-    expect(timer.pausedAt).toBeInstanceOf(Date);
-    expect(timer.version).toBe(2);
-    expect(await prisma.studySession.count({ where: { roomId: fixture.roomId } })).toBe(1);
+    expect(timer.pausedAt).toBeNull();
+    expect(timer.version).toBe(1);
+    const sessions = await prisma.studySession.findMany({
+      where: { roomId: fixture.roomId },
+      select: { userId: true, focusedSeconds: true },
+      orderBy: { userId: 'asc' },
+    });
+    expect(sessions.map((session) => session.userId).sort()).toEqual(
+      [fixture.ownerId, neighbour.id].sort(),
+    );
+    expect(sessions.every((session) => session.focusedSeconds === 1_500)).toBe(true);
+    expect(
+      setTimeoutSpy.mock.calls.some(
+        (call) => typeof call[1] === 'number' && call[1] >= 299_000 && call[1] <= 300_000,
+      ),
+    ).toBe(true);
   });
 
   it.each([
