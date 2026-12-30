@@ -1,15 +1,12 @@
-import type { TimerMode } from '@nekostudy/shared';
+import type { TimerMode, TimerState } from '@nekostudy/shared';
 
 import { copy } from '../copy';
+import { useTimer } from '../features/rooms/use-timer';
 import styles from './TimerPanel.module.css';
 
 interface TimerPanelProps {
-  remainingMs: number;
-  mode: TimerMode;
-  isRunning: boolean;
-  isPaused: boolean;
-  cycleCount: number;
-  cyclesBeforeLong: number;
+  timer: TimerState;
+  serverOffsetMs: number;
   isHost: boolean;
   pending: boolean;
   notice: string | null;
@@ -32,17 +29,16 @@ function getRound(mode: TimerMode, cycleCount: number, cyclesBeforeLong: number)
 }
 
 export function TimerPanel({
-  remainingMs,
-  mode,
-  isRunning,
-  isPaused,
-  cycleCount,
-  cyclesBeforeLong,
+  timer,
+  serverOffsetMs,
   isHost,
   pending,
   notice,
   onAction,
 }: TimerPanelProps) {
+  const { remainingMs, mode, isRunning, isPaused } = useTimer(timer, serverOffsetMs);
+  const cycleCount = timer.cycleCount;
+  const cyclesBeforeLong = timer.settings.cyclesBeforeLong;
   const modeLabel =
     mode === 'focus'
       ? copy.timer.focus

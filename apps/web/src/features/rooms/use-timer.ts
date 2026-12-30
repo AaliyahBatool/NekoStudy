@@ -17,22 +17,21 @@ function getRemainingMs(timer: TimerState, serverOffsetMs: number, now: number):
 
 export function useTimer(timer: TimerState | null, serverOffsetMs: number) {
   const [now, setNow] = useState(() => Date.now());
+  const isRunning =
+    timer !== null && timer.mode !== 'idle' && timer.startedAt !== null && timer.pausedAt === null;
 
   useEffect(() => {
+    if (!isRunning) return;
     const interval = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [isRunning]);
 
   const mode: TimerMode = timer?.mode ?? 'idle';
 
   return {
     remainingMs: timer ? getRemainingMs(timer, serverOffsetMs, now) : 0,
     mode,
-    isRunning:
-      timer !== null &&
-      timer.mode !== 'idle' &&
-      timer.startedAt !== null &&
-      timer.pausedAt === null,
+    isRunning,
     isPaused: timer !== null && timer.mode !== 'idle' && timer.pausedAt !== null,
     version: timer?.version ?? 0,
   };

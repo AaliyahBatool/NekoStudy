@@ -17,16 +17,16 @@ import { DoorKeyPanel } from '../components/DoorKeyPanel';
 import { TimerPanel } from '../components/TimerPanel';
 import type { TimerAction } from '../components/TimerPanel';
 import { useAuth } from '../features/auth/use-auth';
-import { useTimer } from '../features/rooms/use-timer';
 import { ApiError, getRoom } from '../lib/api-client';
 import styles from './CottagePage.module.css';
 
 type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'error';
 
-type TimerActionAck = (response: SocketAck<{ timer: TimerState }>) => void;
+type TimerActionAck = (error: Error | null, response?: SocketAck<{ timer: TimerState }>) => void;
+type TimedSocket = ReturnType<Socket<ServerToClientEvents, ClientToServerEvents>['timeout']>;
 
 function emitTimerAction(
-  socket: Socket<ServerToClientEvents, ClientToServerEvents>,
+  socket: TimedSocket,
   action: TimerAction,
   payload: { roomId: string; expectedVersion: number },
   ack: TimerActionAck,
@@ -74,7 +74,6 @@ export function CottagePage() {
   const socketRef = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null);
   const clockSyncedRef = useRef(false);
   const timerNoticeTimeoutRef = useRef<number | null>(null);
-  const timerView = useTimer(timer, clockOffsetMs);
 
   const showTimerNotice = useCallback((notice: string) => {
     if (timerNoticeTimeoutRef.current !== null) {
@@ -94,11 +93,16 @@ export function CottagePage() {
 
     setPendingTimerAction(action);
     emitTimerAction(
-      socket,
+      socket.timeout(5_000),
       action,
       { roomId, expectedVersion: currentTimer.version },
-      (response) => {
+      (error, response) => {
         setPendingTimerAction(null);
+        if (error) {
+          showTimerNotice(copy.timer.serverUnreachable);
+          return;
+        }
+        if (!response) return;
         if (response.ok) return;
 
         showTimerNotice(
@@ -168,6 +172,7 @@ export function CottagePage() {
     });
 
     socket.on('disconnect', () => {
+      setPendingTimerAction(null);
       setConnectionStatus('reconnecting');
     });
 
@@ -399,12 +404,8 @@ export function CottagePage() {
         <div className={styles.tools}>
           {timer && (
             <TimerPanel
-              remainingMs={timerView.remainingMs}
-              mode={timerView.mode}
-              isRunning={timerView.isRunning}
-              isPaused={timerView.isPaused}
-              cycleCount={timer.cycleCount}
-              cyclesBeforeLong={timer.settings.cyclesBeforeLong}
+              timer={timer}
+              serverOffsetMs={clockOffsetMs}
               isHost={snapshot?.hostId === auth.data?.user.id}
               pending={pendingTimerAction !== null}
               notice={timerNotice}

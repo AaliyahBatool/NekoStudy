@@ -176,11 +176,13 @@ function renderCottagePage(
     emit: ReturnType<typeof vi.fn>;
     fire: (event: string, payload?: unknown) => void;
     setNextTimerAck: (response: unknown) => void;
+    suppressNextTimerAck: () => void;
   }> = [];
 
   ioMock.mockImplementation(() => {
     const listeners = new Map<string, SocketListener>();
     let nextTimerAck: unknown;
+    let suppressTimerAck = false;
     const emit = vi.fn((event: string, payload?: unknown, ack?: (response: unknown) => void) => {
       if (event === 'time:sync') {
         const clientSentAt = (payload as { clientSentAt: number }).clientSentAt;
@@ -194,13 +196,26 @@ function renderCottagePage(
       }
       if (event.startsWith('timer:')) {
         const joinedRoomId = (payload as { roomId: string }).roomId;
-        ack?.(nextTimerAck ?? { ok: true, timer: fixtures[joinedRoomId]?.snapshot.timer });
+        if (!suppressTimerAck) {
+          ack?.(nextTimerAck ?? { ok: true, timer: fixtures[joinedRoomId]?.snapshot.timer });
+        }
+        suppressTimerAck = false;
         nextTimerAck = undefined;
       }
     });
+    const timeoutEmit = vi.fn(
+      (
+        event: string,
+        payload?: unknown,
+        ack?: (error: Error | null, response?: unknown) => void,
+      ) => {
+        emit(event, payload, (response) => ack?.(null, response));
+      },
+    );
 
     const socket = {
       connected: true,
+      timeout: vi.fn(() => ({ emit: timeoutEmit })),
       on: vi.fn((event: string, listener: SocketListener) => {
         listeners.set(event, listener);
       }),
@@ -218,6 +233,9 @@ function renderCottagePage(
       },
       setNextTimerAck(response: unknown) {
         nextTimerAck = response;
+      },
+      suppressNextTimerAck() {
+        suppressTimerAck = true;
       },
     };
 
@@ -351,6 +369,35 @@ describe('CottagePage', () => {
     fireEvent.click(screen.getByRole('button', { name: copy.timer.start }));
 
     expect(await screen.findByText('Only the host can control the timer.')).toBeTruthy();
+  });
+
+  it('clears a pending timer action when the socket disconnects without an acknowledgement', async () => {
+    const fixture = createFixture();
+    fixture.snapshot.timer = {
+      ...fixture.snapshot.timer,
+      mode: 'focus',
+      startedAt: fixture.snapshot.serverTime,
+      durationMs: 60_000,
+      version: 2,
+    };
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    const pauseButton = await screen.findByRole('button', { name: copy.timer.pause });
+    socket.suppressNextTimerAck();
+    fireEvent.click(pauseButton);
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: copy.timer.pause }).disabled).toBe(
+      true,
+    );
+    act(() => socket.fire('disconnect'));
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: copy.timer.pause }).disabled).toBe(
+      false,
+    );
   });
 
   it('ignores timer state events with a stale version', async () => {

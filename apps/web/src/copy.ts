@@ -74,6 +74,7 @@ export const copy = {
     resume: 'Resume',
     skip: 'Skip',
     reset: 'Reset',
+    serverUnreachable: "Couldn't reach the server. Try again.",
     staleState: 'The timer just changed. Updating…',
     focusDone: 'Focus done, tea break time.',
     longFocusDone: 'Focus done, long tea break time.',

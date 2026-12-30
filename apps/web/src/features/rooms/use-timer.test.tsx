@@ -63,4 +63,21 @@ describe('useTimer', () => {
 
     expect(screen.getByTestId('remaining').textContent).toBe('55000');
   });
+
+  it('does not create a ticking interval while paused', () => {
+    vi.useFakeTimers();
+    const setIntervalSpy = vi.spyOn(window, 'setInterval');
+
+    render(
+      <TimerProbe
+        timer={createTimer({
+          pausedAt: '2026-12-22T12:00:05.000Z',
+          accumulatedMs: 5_000,
+        })}
+        offsetMs={0}
+      />,
+    );
+
+    expect(setIntervalSpy).not.toHaveBeenCalled();
+  });
 });
