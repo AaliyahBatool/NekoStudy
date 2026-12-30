@@ -1,17 +1,54 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, LoaderCircle, MapPin } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 
-import type { ClientToServerEvents, RoomSnapshot, ServerToClientEvents } from '@nekostudy/shared';
+import type {
+  ClientToServerEvents,
+  RoomSnapshot,
+  ServerToClientEvents,
+  SocketAck,
+  TimerState,
+} from '@nekostudy/shared';
 import { copy } from '../copy';
 import { CottageActions } from '../components/CottageActions';
 import { DoorKeyPanel } from '../components/DoorKeyPanel';
+import { TimerPanel } from '../components/TimerPanel';
+import type { TimerAction } from '../components/TimerPanel';
+import { useAuth } from '../features/auth/use-auth';
 import { ApiError, getRoom } from '../lib/api-client';
 import styles from './CottagePage.module.css';
 
 type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'error';
+
+type TimerActionAck = (error: Error | null, response?: SocketAck<{ timer: TimerState }>) => void;
+type TimedSocket = ReturnType<Socket<ServerToClientEvents, ClientToServerEvents>['timeout']>;
+
+function emitTimerAction(
+  socket: TimedSocket,
+  action: TimerAction,
+  payload: { roomId: string; expectedVersion: number },
+  ack: TimerActionAck,
+): void {
+  switch (action) {
+    case 'start':
+      socket.emit('timer:start', payload, ack);
+      break;
+    case 'pause':
+      socket.emit('timer:pause', payload, ack);
+      break;
+    case 'resume':
+      socket.emit('timer:resume', payload, ack);
+      break;
+    case 'reset':
+      socket.emit('timer:reset', payload, ack);
+      break;
+    case 'skip':
+      socket.emit('timer:skip', payload, ack);
+      break;
+  }
+}
 
 function neighbourCount(count: number) {
   return `${count} ${count === 1 ? copy.member.singular : copy.member.plural}`;
@@ -21,6 +58,10 @@ export function CottagePage() {
   const { roomId = '' } = useParams();
   const navigate = useNavigate();
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null);
+  const [timer, setTimer] = useState<TimerState | null>(null);
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  const [pendingTimerAction, setPendingTimerAction] = useState<TimerAction | null>(null);
+  const [timerNotice, setTimerNotice] = useState<string | null>(null);
   const [socketError, setSocketError] = useState<string | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(
@@ -28,6 +69,48 @@ export function CottagePage() {
       typeof window !== 'undefined' &&
       (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false),
   );
+  const auth = useAuth();
+  const timerRef = useRef<TimerState | null>(null);
+  const socketRef = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null);
+  const clockSyncedRef = useRef(false);
+  const timerNoticeTimeoutRef = useRef<number | null>(null);
+
+  const showTimerNotice = useCallback((notice: string) => {
+    if (timerNoticeTimeoutRef.current !== null) {
+      window.clearTimeout(timerNoticeTimeoutRef.current);
+    }
+    setTimerNotice(notice);
+    timerNoticeTimeoutRef.current = window.setTimeout(() => {
+      setTimerNotice(null);
+      timerNoticeTimeoutRef.current = null;
+    }, 3_500);
+  }, []);
+
+  const sendTimerAction = (action: TimerAction) => {
+    const socket = socketRef.current;
+    const currentTimer = timerRef.current;
+    if (!socket || !currentTimer || pendingTimerAction) return;
+
+    setPendingTimerAction(action);
+    emitTimerAction(
+      socket.timeout(5_000),
+      action,
+      { roomId, expectedVersion: currentTimer.version },
+      (error, response) => {
+        setPendingTimerAction(null);
+        if (error) {
+          showTimerNotice(copy.timer.serverUnreachable);
+          return;
+        }
+        if (!response) return;
+        if (response.ok) return;
+
+        showTimerNotice(
+          response.error.code === 'STALE_STATE' ? copy.timer.staleState : response.error.message,
+        );
+      },
+    );
+  };
 
   const roomQuery = useQuery({
     queryKey: ['room', roomId],
@@ -53,10 +136,22 @@ export function CottagePage() {
     const socket = io({
       withCredentials: true,
     }) as Socket<ServerToClientEvents, ClientToServerEvents>;
+    socketRef.current = socket;
     let exitNotice: string | undefined;
 
     socket.on('connect', () => {
       setConnectionStatus('connecting');
+      clockSyncedRef.current = false;
+      const clientSentAt = Date.now();
+
+      socket.emit('time:sync', { clientSentAt }, (response) => {
+        if (!response.ok) return;
+        const clientReceivedAt = Date.now();
+        const midpoint = (clientSentAt + clientReceivedAt) / 2;
+        const offset = Date.parse(response.serverTime) - midpoint;
+        clockSyncedRef.current = true;
+        setClockOffsetMs(offset);
+      });
 
       socket.emit('room:join', { roomId }, (response) => {
         if (!response.ok) {
@@ -67,11 +162,17 @@ export function CottagePage() {
 
         setSocketError(null);
         setSnapshot(response.snapshot);
+        timerRef.current = response.snapshot.timer;
+        setTimer(response.snapshot.timer);
+        if (!clockSyncedRef.current) {
+          setClockOffsetMs(Date.parse(response.snapshot.serverTime) - Date.now());
+        }
         setConnectionStatus('connected');
       });
     });
 
     socket.on('disconnect', () => {
+      setPendingTimerAction(null);
       setConnectionStatus('reconnecting');
     });
 
@@ -86,6 +187,28 @@ export function CottagePage() {
       }
 
       setSnapshot(nextSnapshot);
+      timerRef.current = nextSnapshot.timer;
+      setTimer(nextSnapshot.timer);
+      if (!clockSyncedRef.current) {
+        setClockOffsetMs(Date.parse(nextSnapshot.serverTime) - Date.now());
+      }
+    });
+
+    socket.on('timer:state', ({ timer: nextTimer, reason }) => {
+      const currentTimer = timerRef.current;
+      if (currentTimer && nextTimer.version <= currentTimer.version) return;
+      timerRef.current = nextTimer;
+      setTimer(nextTimer);
+
+      if (reason === 'completed') {
+        showTimerNotice(
+          nextTimer.mode === 'short_break'
+            ? copy.timer.focusDone
+            : nextTimer.mode === 'long_break'
+              ? copy.timer.longFocusDone
+              : copy.timer.teaBreakOver,
+        );
+      }
     });
 
     socket.on('presence:joined', (member) => {
@@ -130,13 +253,27 @@ export function CottagePage() {
     });
 
     return () => {
+      socketRef.current = null;
+      if (timerNoticeTimeoutRef.current !== null) {
+        window.clearTimeout(timerNoticeTimeoutRef.current);
+        timerNoticeTimeoutRef.current = null;
+      }
       if (socket.connected) {
         socket.emit('room:leave', {}, () => undefined);
       }
 
       socket.disconnect();
     };
-  }, [navigate, roomId, roomQuery.data?.room.closedAt]);
+  }, [navigate, roomId, roomQuery.data?.room.closedAt, showTimerNotice]);
+
+  useEffect(
+    () => () => {
+      if (timerNoticeTimeoutRef.current !== null) {
+        window.clearTimeout(timerNoticeTimeoutRef.current);
+      }
+    },
+    [],
+  );
 
   if (roomQuery.isPending) {
     return (
@@ -265,6 +402,16 @@ export function CottagePage() {
         </section>
 
         <div className={styles.tools}>
+          {timer && (
+            <TimerPanel
+              timer={timer}
+              serverOffsetMs={clockOffsetMs}
+              isHost={snapshot?.hostId === auth.data?.user.id}
+              pending={pendingTimerAction !== null}
+              notice={timerNotice}
+              onAction={sendTimerAction}
+            />
+          )}
           {room.isOwner && room.inviteUrl && (
             <DoorKeyPanel inviteUrl={room.inviteUrl} closedAt={room.closedAt} />
           )}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomSnapshot } from '@nekostudy/shared';
@@ -120,9 +120,31 @@ function TestHomeRoute() {
   );
 }
 
-function renderCottagePage(fixtures: Record<string, CottageFixture>, initialRoomId: string) {
+function renderCottagePage(
+  fixtures: Record<string, CottageFixture>,
+  initialRoomId: string,
+  authUserId = 'owner-1',
+) {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+
+    if (url.endsWith('/api/v1/me')) {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            user: {
+              id: authUserId,
+              email: 'timer@example.com',
+              displayName: 'Timer Neighbour',
+              timezone: 'UTC',
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+            ownedRoomCount: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    }
 
     const requestedRoomId = decodeURIComponent(url.split('/').at(-1) ?? '');
     const fixture = fixtures[requestedRoomId];
@@ -153,21 +175,47 @@ function renderCottagePage(fixtures: Record<string, CottageFixture>, initialRoom
     listeners: Map<string, SocketListener>;
     emit: ReturnType<typeof vi.fn>;
     fire: (event: string, payload?: unknown) => void;
+    setNextTimerAck: (response: unknown) => void;
+    suppressNextTimerAck: () => void;
   }> = [];
 
   ioMock.mockImplementation(() => {
     const listeners = new Map<string, SocketListener>();
+    let nextTimerAck: unknown;
+    let suppressTimerAck = false;
     const emit = vi.fn((event: string, payload?: unknown, ack?: (response: unknown) => void) => {
+      if (event === 'time:sync') {
+        const clientSentAt = (payload as { clientSentAt: number }).clientSentAt;
+        ack?.({ ok: true, clientSentAt, serverTime: new Date().toISOString() });
+      }
       if (event === 'room:join') {
         const joinedRoomId = (payload as { roomId: string }).roomId;
         const fixture = fixtures[joinedRoomId];
         if (!fixture) throw new Error('Unexpected socket join: ' + joinedRoomId);
         ack?.({ ok: true, snapshot: fixture.snapshot });
       }
+      if (event.startsWith('timer:')) {
+        const joinedRoomId = (payload as { roomId: string }).roomId;
+        if (!suppressTimerAck) {
+          ack?.(nextTimerAck ?? { ok: true, timer: fixtures[joinedRoomId]?.snapshot.timer });
+        }
+        suppressTimerAck = false;
+        nextTimerAck = undefined;
+      }
     });
+    const timeoutEmit = vi.fn(
+      (
+        event: string,
+        payload?: unknown,
+        ack?: (error: Error | null, response?: unknown) => void,
+      ) => {
+        emit(event, payload, (response) => ack?.(null, response));
+      },
+    );
 
     const socket = {
       connected: true,
+      timeout: vi.fn(() => ({ emit: timeoutEmit })),
       on: vi.fn((event: string, listener: SocketListener) => {
         listeners.set(event, listener);
       }),
@@ -182,6 +230,12 @@ function renderCottagePage(fixtures: Record<string, CottageFixture>, initialRoom
         const listener = listeners.get(event);
         if (!listener) throw new Error('Socket listener was not registered: ' + event);
         listener(payload);
+      },
+      setNextTimerAck(response: unknown) {
+        nextTimerAck = response;
+      },
+      suppressNextTimerAck() {
+        suppressTimerAck = true;
       },
     };
 
@@ -240,6 +294,198 @@ describe('CottagePage', () => {
     expect(screen.getByRole('link', { name: copy.home.homeButton })).toBeTruthy();
     expect(io).not.toHaveBeenCalled();
   });
+
+  it('shows timer controls to the current host', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+
+    expect(await screen.findByRole('button', { name: copy.timer.start })).toBeTruthy();
+    expect(screen.getByText(copy.timer.ready)).toBeTruthy();
+  });
+
+  it('shows the countdown and host note to a non-host neighbour', async () => {
+    const fixture = createFixture();
+    fixture.snapshot.hostId = 'owner-1';
+    const { sockets } = renderCottagePage(
+      { [fixture.room.id]: fixture },
+      fixture.room.id,
+      'user-2',
+    );
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+
+    expect(await screen.findByRole('timer')).toBeTruthy();
+    expect(screen.getByText(copy.timer.hostControls)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: copy.timer.start })).toBeNull();
+  });
+
+  it('swaps timer controls when host:changed arrives', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    expect(await screen.findByRole('button', { name: copy.timer.start })).toBeTruthy();
+
+    act(() => socket.fire('host:changed', { roomId: fixture.room.id, hostId: 'user-2' }));
+
+    expect(await screen.findByText(copy.timer.hostControls)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: copy.timer.start })).toBeNull();
+  });
+
+  it('sends the current version and shows the stale-state acknowledgement notice', async () => {
+    const fixture = createFixture();
+    fixture.snapshot.timer = { ...fixture.snapshot.timer, version: 4 };
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    socket.setNextTimerAck({
+      ok: false,
+      error: { code: 'STALE_STATE', message: 'Timer state changed. Refresh.' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: copy.timer.start }));
+
+    const actionCall = socket.emit.mock.calls.find(([event]) => event === 'timer:start');
+    expect(actionCall?.[1]).toEqual({ roomId: fixture.room.id, expectedVersion: 4 });
+    expect(await screen.findByText(copy.timer.staleState)).toBeTruthy();
+
+    socket.setNextTimerAck({
+      ok: false,
+      error: { code: 'FORBIDDEN', message: 'Only the host can control the timer.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.timer.start }));
+
+    expect(await screen.findByText('Only the host can control the timer.')).toBeTruthy();
+  });
+
+  it('clears a pending timer action when the socket disconnects without an acknowledgement', async () => {
+    const fixture = createFixture();
+    fixture.snapshot.timer = {
+      ...fixture.snapshot.timer,
+      mode: 'focus',
+      startedAt: fixture.snapshot.serverTime,
+      durationMs: 60_000,
+      version: 2,
+    };
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    const pauseButton = await screen.findByRole('button', { name: copy.timer.pause });
+    socket.suppressNextTimerAck();
+    fireEvent.click(pauseButton);
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: copy.timer.pause }).disabled).toBe(
+      true,
+    );
+    act(() => socket.fire('disconnect'));
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: copy.timer.pause }).disabled).toBe(
+      false,
+    );
+  });
+
+  it('ignores timer state events with a stale version', async () => {
+    const fixture = createFixture();
+    fixture.snapshot.timer = {
+      ...fixture.snapshot.timer,
+      mode: 'focus',
+      startedAt: '2026-01-01T00:00:00.000Z',
+      durationMs: 25 * 60_000,
+      version: 2,
+    };
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    expect(await screen.findByText(copy.timer.focus)).toBeTruthy();
+
+    act(() =>
+      socket.fire('timer:state', {
+        roomId: fixture.room.id,
+        timer: { ...fixture.snapshot.timer, mode: 'idle', version: 1 },
+        reason: 'reset',
+        serverTime: fixture.snapshot.serverTime,
+      }),
+    );
+
+    expect(screen.getByText(copy.timer.focus)).toBeTruthy();
+    expect(screen.queryByText(copy.timer.ready)).toBeNull();
+  });
+
+  it('shows a completion notice from a completed timer state event', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    await screen.findByRole('button', { name: copy.timer.start });
+
+    act(() =>
+      socket.fire('timer:state', {
+        roomId: fixture.room.id,
+        timer: {
+          ...fixture.snapshot.timer,
+          mode: 'short_break',
+          startedAt: fixture.snapshot.serverTime,
+          durationMs: 5 * 60_000,
+          version: 1,
+        },
+        reason: 'completed',
+        serverTime: fixture.snapshot.serverTime,
+      }),
+    );
+
+    expect(await screen.findByText(copy.timer.focusDone)).toBeTruthy();
+  });
+
+  it('keeps the timer state from the reconnect snapshot', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+    await screen.findByRole('button', { name: copy.timer.start });
+    act(() => socket.fire('disconnect'));
+    fixture.snapshot.timer = {
+      ...fixture.snapshot.timer,
+      mode: 'short_break',
+      startedAt: '2026-01-01T00:00:00.000Z',
+      durationMs: 5 * 60_000,
+      pausedAt: '2026-01-01T00:01:00.000Z',
+      accumulatedMs: 60_000,
+      version: 3,
+    };
+
+    act(() => socket.fire('connect'));
+
+    expect(await screen.findByText(copy.timer.shortBreak)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: copy.timer.resume })).toBeTruthy();
+    expect(screen.getByText('04:00')).toBeTruthy();
+    expect(socket.emit.mock.calls.filter(([event]) => event === 'time:sync')).toHaveLength(2);
+  });
+
   it('loads the cottage video and joins with the live snapshot', async () => {
     const fixture = createFixture();
     const { fetchMock, sockets } = renderCottagePage(
