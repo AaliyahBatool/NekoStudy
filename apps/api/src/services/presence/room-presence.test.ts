@@ -8,6 +8,7 @@ import {
   leaveRoomPresence,
   leaveSpecificRoomPresence,
   clearRoomPresence,
+  selectRoomHostId,
 } from './room-presence.js';
 import { registerSocket, unregisterSocket } from './socket-registry.js';
 
@@ -103,6 +104,12 @@ describe('Socket registry', () => {
 });
 
 describe('Room presence', () => {
+  it('selects the owner when present, otherwise the earliest present user', () => {
+    expect(selectRoomHostId('owner', ['first', 'owner', 'last'])).toBe('owner');
+    expect(selectRoomHostId('owner', ['first', 'last'])).toBe('first');
+    expect(selectRoomHostId('owner', [])).toBeNull();
+  });
+
   it('rejects a room join when the user has no registered socket', async () => {
     const userId = newUser();
     const roomId = newRoom();

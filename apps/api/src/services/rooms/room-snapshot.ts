@@ -2,6 +2,7 @@ import type { MemberStatus, RoomSnapshot, TimerMode } from '@nekostudy/shared';
 
 import { prisma } from '../../lib/db.js';
 import { redis } from '../../lib/redis.js';
+import { selectRoomHostId } from '../presence/room-presence.js';
 import { presenceKeys } from '../presence/keys.js';
 
 const VALID_STATUSES = new Set<MemberStatus>(['focusing', 'break', 'away']);
@@ -157,10 +158,10 @@ export async function getRoomSnapshot(roomId: string): Promise<RoomSnapshot> {
       };
     });
 
-  // The owner is always host while present.
-  // Otherwise, the earliest-joined present member is host.
-  const hostId =
-    members.find((member) => member.userId === room.ownerId)?.userId ?? members[0]?.userId ?? null;
+  const hostId = selectRoomHostId(
+    room.ownerId,
+    members.map((member) => member.userId),
+  );
 
   const timerMode = room.timer?.mode ?? 'idle';
 

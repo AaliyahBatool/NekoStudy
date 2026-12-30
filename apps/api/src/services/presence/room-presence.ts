@@ -7,6 +7,15 @@ export interface HostTransition {
   hostId: string | null;
 }
 
+/** Selects the host from present user IDs ordered by join time. */
+export function selectRoomHostId(
+  ownerId: string,
+  presentUserIds: readonly string[],
+): string | null {
+  if (presentUserIds.includes(ownerId)) return ownerId;
+  return presentUserIds[0] ?? null;
+}
+
 export type RoomJoinResult =
   | {
       status: 'joined';
