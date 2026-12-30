@@ -70,7 +70,7 @@ export function start(state: TimerState, settings: TimerSettings, now: Date): Ti
 export function pause(state: TimerState, settings: TimerSettings, now: Date): TimerMachineResult {
   if (!isRunning(state) || state.startedAt === null) return failed();
 
-  const elapsedSinceStart = now.getTime() - new Date(state.startedAt).getTime();
+  const elapsedSinceStart = Math.max(0, now.getTime() - new Date(state.startedAt).getTime());
 
   return changed(state, settings, 'paused', {
     pausedAt: now.toISOString(),
@@ -108,7 +108,8 @@ export function skip(state: TimerState, settings: TimerSettings, now: Date): Tim
   }
 
   if (state.mode === 'short_break' || state.mode === 'long_break') {
-    return changed(state, settings, 'skipped', idleChanges(state.cycleCount));
+    const cycleCount = state.mode === 'long_break' ? 0 : state.cycleCount;
+    return changed(state, settings, 'skipped', idleChanges(cycleCount));
   }
 
   return failed();

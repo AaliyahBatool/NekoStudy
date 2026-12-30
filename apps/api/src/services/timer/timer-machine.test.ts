@@ -101,6 +101,16 @@ describe('timer state machine', () => {
       });
     });
 
+    it('does not subtract time when the clock is earlier than startedAt', () => {
+      const state = runningState('focus', { accumulatedMs: 40_000 });
+      const result = pause(state, settings, new Date(startTime.getTime() - 60_000));
+
+      expect(stateOf(result)).toMatchObject({
+        pausedAt: new Date(startTime.getTime() - 60_000).toISOString(),
+        accumulatedMs: 40_000,
+      });
+    });
+
     it.each([
       makeState(),
       runningState('focus', { pausedAt: laterTime.toISOString() }),
@@ -230,7 +240,7 @@ describe('timer state machine', () => {
       runningState('short_break', { pausedAt: laterTime.toISOString(), cycleCount: 4 }),
       runningState('long_break', { cycleCount: 4 }),
       runningState('long_break', { pausedAt: laterTime.toISOString(), cycleCount: 4 }),
-    ])('skips a break to idle and preserves its cycle count', (state) => {
+    ])('skips a break to idle and updates the cycle count for that break', (state) => {
       const result = skip(state, settings, laterTime);
 
       expect(result).toMatchObject({ ok: true, reason: 'skipped' });
@@ -240,7 +250,7 @@ describe('timer state machine', () => {
         durationMs: null,
         pausedAt: null,
         accumulatedMs: 0,
-        cycleCount: 4,
+        cycleCount: state.mode === 'long_break' ? 0 : 4,
         version: 1,
       });
     });
