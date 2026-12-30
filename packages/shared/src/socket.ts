@@ -5,6 +5,8 @@ export type SocketErrorCode =
   | 'ROOM_FULL'
   | 'BANNED'
   | 'INVALID_PAYLOAD'
+  | 'STALE_STATE'
+  | 'INVALID_STATE'
   | 'RATE_LIMITED'
   | 'INTERNAL';
 
@@ -94,6 +96,20 @@ export interface RoomSnapshot {
   serverTime: string;
 }
 
+export type TimerState = RoomSnapshot['timer'];
+
+export interface TimerActionPayload {
+  roomId: string;
+  expectedVersion: number;
+}
+
+export interface TimerStateEvent {
+  roomId: string;
+  timer: TimerState;
+  reason: 'started' | 'paused' | 'resumed' | 'reset' | 'skipped' | 'completed';
+  serverTime: string;
+}
+
 // -----------------------------------------------
 // ROOM JOIN
 // -----------------------------------------------
@@ -133,6 +149,27 @@ export interface ClientToServerEvents {
   ) => void;
 
   'room:leave': (payload: RoomLeavePayload, ack: (response: SocketAck) => void) => void;
+
+  'timer:start': (
+    payload: TimerActionPayload,
+    ack: (response: SocketAck<{ timer: TimerState }>) => void,
+  ) => void;
+  'timer:pause': (
+    payload: TimerActionPayload,
+    ack: (response: SocketAck<{ timer: TimerState }>) => void,
+  ) => void;
+  'timer:resume': (
+    payload: TimerActionPayload,
+    ack: (response: SocketAck<{ timer: TimerState }>) => void,
+  ) => void;
+  'timer:reset': (
+    payload: TimerActionPayload,
+    ack: (response: SocketAck<{ timer: TimerState }>) => void,
+  ) => void;
+  'timer:skip': (
+    payload: TimerActionPayload,
+    ack: (response: SocketAck<{ timer: TimerState }>) => void,
+  ) => void;
 }
 
 // -----------------------------------------------
@@ -150,6 +187,7 @@ export interface ServerToClientEvents {
   'room:left': (payload: { roomId: string }) => void;
   'room:closed': (payload: { roomId: string }) => void;
   'room:deleted': (payload: { roomId: string }) => void;
+  'timer:state': (payload: TimerStateEvent) => void;
 }
 
 // Socket.IO uses this empty event map because we define no inter-server events.
