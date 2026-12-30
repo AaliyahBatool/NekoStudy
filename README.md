@@ -11,12 +11,12 @@ A real-time study app built around calm window views and small study cottages. T
 - List, view, update, close, reopen, delete, and leave cottages
 - Permanent door keys with a preview and join flow
 - Live presence, neighbour list, and host handoff over Socket.IO
+- Shared timer with host controls, synchronized countdowns, and focus-session logging
 - Reduced-motion handling for scene video
 - React pages for Home, Cottage, Invite, and Auth
 
 ## Roadmap
 
-- Shared focus timer and tea break flow
 - Agenda, notes, chat, focus statistics, and streaks
 - Neighbour status controls and moderation
 - Production asset domain and deployment improvements

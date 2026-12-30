@@ -22,6 +22,7 @@ export function useTimer(timer: TimerState | null, serverOffsetMs: number) {
 
   useEffect(() => {
     if (!isRunning) return;
+    setNow(Date.now());
     const interval = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(interval);
   }, [isRunning]);

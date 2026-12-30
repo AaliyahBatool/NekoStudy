@@ -20,3 +20,4 @@ One file per significant decision: context, options, decision, consequences. Num
 | 014 | Ambient scene backgrounds as looping video | Accepted |
 | 015 | Deployment target for the walking skeleton | Accepted |
 | 016 | Permanent cottage invite codes             | Accepted |
+| 017 | Timer completion is scheduled in-process   | Accepted |
