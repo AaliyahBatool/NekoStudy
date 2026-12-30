@@ -4,20 +4,26 @@ Socket.IO is used for authenticated live presence. The API and browser use the s
 
 ## Implementation status
 
-| Event                                                                            | Direction            | Status                                                    |
-| -------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------- |
-| `time:sync`                                                                      | Client → server      | Implemented                                               |
-| `room:join`                                                                      | Client → server      | Implemented                                               |
-| `room:leave`                                                                     | Client → server      | Implemented                                               |
-| `room:snapshot`                                                                  | Server → user's tabs | Implemented                                               |
-| `presence:joined`                                                                | Server → room        | Implemented                                               |
-| `presence:left`                                                                  | Server → room        | Implemented                                               |
-| `host:changed`                                                                   | Server → room        | Implemented                                               |
-| `room:left`                                                                      | Server → user's tabs | Implemented                                               |
-| `room:closed`                                                                    | Server → room        | Implemented                                               |
-| `room:deleted`                                                                   | Server → room        | Implemented                                               |
-| `error`                                                                          | Server → client      | Typed in shared contract; not emitted by current handlers |
-| Scene changes, timer actions, agenda, chat, member status, and moderation events | Various              | Planned                                                   |
+| Event                                                             | Direction            | Status                                                    |
+| ----------------------------------------------------------------- | -------------------- | --------------------------------------------------------- |
+| `time:sync`                                                       | Client → server      | Implemented                                               |
+| `room:join`                                                       | Client → server      | Implemented                                               |
+| `room:leave`                                                      | Client → server      | Implemented                                               |
+| `room:snapshot`                                                   | Server → user's tabs | Implemented                                               |
+| `presence:joined`                                                 | Server → room        | Implemented                                               |
+| `presence:left`                                                   | Server → room        | Implemented                                               |
+| `host:changed`                                                    | Server → room        | Implemented                                               |
+| `room:left`                                                       | Server → user's tabs | Implemented                                               |
+| `room:closed`                                                     | Server → room        | Implemented                                               |
+| `room:deleted`                                                    | Server → room        | Implemented                                               |
+| `timer:start`                                                     | Client → server      | Implemented                                               |
+| `timer:pause`                                                     | Client → server      | Implemented                                               |
+| `timer:resume`                                                    | Client → server      | Implemented                                               |
+| `timer:reset`                                                     | Client → server      | Implemented                                               |
+| `timer:skip`                                                      | Client → server      | Implemented                                               |
+| `timer:state`                                                     | Server → room        | Implemented                                               |
+| `error`                                                           | Server → client      | Typed in shared contract; not emitted by current handlers |
+| Scene changes, agenda, chat, member status, and moderation events | Various              | Planned                                                   |
 
 ## Connection and authentication
 
@@ -27,31 +33,40 @@ The server registers socket presence and schedules a short disconnect grace peri
 
 ## Implemented events
 
-| Event             | Direction            | Payload                                     | Behavior                                                                                                                                 |
-| ----------------- | -------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `time:sync`       | Client → server      | `{ clientSentAt }`                          | Acknowledges the client's timestamp and current server time.                                                                             |
-| `room:join`       | Client → server      | `{ roomId }`                                | Checks access, ban status, closed state, and capacity, updates presence, moves every tab for the user, and acknowledges with a snapshot. |
-| `room:snapshot`   | Server → user's tabs | `RoomSnapshot`                              | Sent after a successful join to every tab of that user. A reconnecting page must emit `room:join` again to receive fresh state.          |
-| `presence:joined` | Server → room        | `{ userId, displayName, status, joinedAt }` | Sent to other occupants for a new presence entry. The initial status is `focusing`; there is no status-change flow yet.                  |
-| `presence:left`   | Server → room        | `{ userId }`                                | Sent when a neighbour leaves, moves to another cottage, or passes the disconnect grace period.                                           |
-| `host:changed`    | Server → room        | `{ roomId, hostId }`                        | Sent when presence changes the derived host. The owner is host while present; otherwise the earliest present neighbour is host.          |
-| `room:leave`      | Client → server      | `{}`                                        | Removes the user's active presence from the current cottage across all tabs. Acknowledges `{ ok: true }`.                                |
-| `room:left`       | Server → user's tabs | `{ roomId }`                                | Sent after explicit leave and when close/delete evicts active users.                                                                     |
-| `room:closed`     | Server → room        | `{ roomId }`                                | Emitted after the close transaction commits, before room-channel sockets are removed.                                                    |
-| `room:deleted`    | Server → room        | `{ roomId }`                                | Emitted after deletion commits, before room-channel sockets are removed.                                                                 |
+| Event             | Direction            | Payload                                     | Behavior                                                                                                                                                       |
+| ----------------- | -------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `time:sync`       | Client → server      | `{ clientSentAt }`                          | Acknowledges the client's timestamp and current server time.                                                                                                   |
+| `room:join`       | Client → server      | `{ roomId }`                                | Checks access, ban status, closed state, and capacity, updates presence, moves every tab for the user, and acknowledges with a snapshot.                       |
+| `room:snapshot`   | Server → user's tabs | `RoomSnapshot`                              | Sent after a successful join to every tab of that user. A reconnecting page must emit `room:join` again to receive fresh state.                                |
+| `presence:joined` | Server → room        | `{ userId, displayName, status, joinedAt }` | Sent to other occupants for a new presence entry. The initial status is `focusing`; there is no status-change flow yet.                                        |
+| `presence:left`   | Server → room        | `{ userId }`                                | Sent when a neighbour leaves, moves to another cottage, or passes the disconnect grace period.                                                                 |
+| `host:changed`    | Server → room        | `{ roomId, hostId }`                        | Sent when presence changes the derived host. The owner is host while present; otherwise the earliest present neighbour is host.                                |
+| `room:leave`      | Client → server      | `{}`                                        | Removes the user's active presence from the current cottage across all tabs. Acknowledges `{ ok: true }`.                                                      |
+| `room:left`       | Server → user's tabs | `{ roomId }`                                | Sent after explicit leave and when close/delete evicts active users.                                                                                           |
+| `room:closed`     | Server → room        | `{ roomId }`                                | Emitted after the close transaction commits, before room-channel sockets are removed.                                                                          |
+| `room:deleted`    | Server → room        | `{ roomId }`                                | Emitted after deletion commits, before room-channel sockets are removed.                                                                                       |
+| `timer:start`     | Client → server      | `{ roomId, expectedVersion }`               | Starts an idle timer as a focus block. Only the current host may act; acknowledges the new timer or an error.                                                  |
+| `timer:pause`     | Client → server      | `{ roomId, expectedVersion }`               | Pauses a running block. Elapsed time is stored in the timer state.                                                                                             |
+| `timer:resume`    | Client → server      | `{ roomId, expectedVersion }`               | Resumes a paused block using a new server start timestamp.                                                                                                     |
+| `timer:reset`     | Client → server      | `{ roomId, expectedVersion }`               | Resets a non-idle timer to idle and clears the cycle count.                                                                                                    |
+| `timer:skip`      | Client → server      | `{ roomId, expectedVersion }`               | Skips focus to a break, or skips a break to idle, without counting the round or logging a study session. Skipping the fourth focus block gives the long break. |
+| `timer:state`     | Server → room        | `{ roomId, timer, reason, serverTime }`     | Broadcasts an accepted action or scheduled completion. `reason` is `started`, `paused`, `resumed`, `reset`, `skipped`, or `completed`.                         |
 
 The owner closes, reopens, and deletes a cottage through REST. There is no socket close or delete command. The browser handles `room:closed`, `room:deleted`, and `room:left` by returning to Home.
 
+Each timer action uses `expectedVersion` to reject stale client state. Successful actions acknowledge `{ ok: true, timer }`; failures acknowledge `{ ok: false, error: { code, message } }`. `STALE_STATE` means the timer version changed. If an action arrives after a running block is due, the server completes the block, broadcasts its completed state, and rejects the requested action with `STALE_STATE`. `INVALID_STATE` means the requested action is not valid for the current timer mode. Only the current host can control the timer.
+
+Timer settings are updated through `PATCH /rooms/:id`, not a socket event. New settings apply to the next block; the duration of a running block does not change.
+
 ## Room snapshot
 
-The `room:snapshot` payload contains the room identity, current present neighbours, derived `hostId`, persisted timer fields and settings, agenda items, chat array, and `serverTime`. The timer, agenda, and chat fields are part of the shared snapshot type and persistence model, but their user-facing feature flows are not implemented in v1. There are no socket events that mutate those features today.
+The `room:snapshot` payload contains the room identity, current present neighbours, derived `hostId`, persisted timer fields and settings, agenda items, chat array, and `serverTime`. Clients use timer timestamps and a server clock offset to compute the remaining time; a late joiner computes it from the snapshot. The agenda and chat fields are in the shared snapshot and persistence model, but their user-facing flows and mutating socket events are not implemented.
 
 ## Planned events
 
 The following are design targets only. They are not registered in the current socket handlers:
 
 - `scene:change` / `scene:changed`
-- `timer:start`, `timer:pause`, `timer:resume`, `timer:reset`, `timer:skip`, `timer:settings`, `timer:state`, and `timer:completed`
 - `agenda:add`, `agenda:update`, `agenda:toggle`, `agenda:reorder`, `agenda:remove`, and `agenda:changed`
 - `chat:send` and `chat:message`
 - `presence:status`

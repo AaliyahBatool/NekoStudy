@@ -93,12 +93,12 @@ No deadlines: milestones are ordered, not dated. Each milestone ends in a workin
 
 ### Timer (shared, room-owned)
 
-- [ ] The host starts, pauses, resets and skips the room timer
-- [ ] All members see the same remaining time; breaks are shared
-- [ ] The timer survives refresh, tab close and a second device
-- [ ] Someone joining mid-block sees the correct remaining time
+- [x] The host starts, pauses, resets and skips the room timer
+- [x] All members see the same remaining time; breaks are shared
+- [x] The timer survives refresh, tab close and a second device
+- [x] Someone joining mid-block sees the correct remaining time
 - [ ] Host can set focus / short break / long break durations and cycles before long break
-- [ ] A completed focus block is logged as a study session for each member who was present
+- [x] A completed focus block is logged as a study session for each member who was present
 
 ### Agenda and notes
 
@@ -136,7 +136,14 @@ No deadlines: milestones are ordered, not dated. Each milestone ends in a workin
 - Owner always keeps ownership
 - Host is **derived from presence**, not stored: owner if present, otherwise the earliest-joined present member
 - Host powers: scene control, timer control, agenda, kick. Owner-only powers: close, reopen, and delete cottage
-- Edge cases to specify before coding: owner returns mid-block; two members join at the same moment; host disconnects during a sprint
+- Remaining edge cases to specify: owner returns mid-block; two members join at the same moment
+
+### 4.3 Timer decisions
+
+- A late joiner computes the remaining time from the timer in the room snapshot, using the server clock offset.
+- A host disconnect does not stop or pause the timer. The persisted timer continues to its scheduled completion.
+- Skipping or leaving during a focus block does not log a study session. A session is logged only when a focus block completes.
+- At completion, a study session is created only for room members present at that moment. The owner is included when present.
 
 ---
 
@@ -163,7 +170,7 @@ No deadlines: milestones are ordered, not dated. Each milestone ends in a workin
 ## 6. Constraints and Assumptions
 
 - Solo developer, no fixed deadline, working alongside placements
-- Stack baseline: React, Node/Express, Socket.IO, Redis (presence, timers cache, chat), Postgres (decide via ADR)
+- Stack baseline: React, Node/Express, Socket.IO, Redis (presence and rate limits; planned ephemeral chat), Postgres (decided in ADR-002)
 - Modular monolith; no microservices
 - Scene library is curated by the developer; users choose from it
 - Video is a stretch goal and must not be blocked by the architecture
@@ -187,8 +194,9 @@ No deadlines: milestones are ordered, not dated. Each milestone ends in a workin
 ## 8. Open Questions
 
 - [ ] Minimum focus time for a day to count toward the streak?
-- [ ] What does a late joiner see mid-break vs mid-focus?
-- [ ] Can members leave a shared sprint without ending their session log?
+- [x] What does a late joiner see mid-break vs mid-focus? They compute the remaining time from the room snapshot and server clock offset.
+- [x] Can members leave a shared sprint without ending their session log? Leaving or skipping mid-focus logs no session; only a completed focus block logs a session for members present at completion.
+- [x] Does a host disconnect stop the timer? No. The timer continues and completes on the server.
 - [ ] App name and visual identity
 - [ ] Deployment target and cost
 - [ ] Zero audio in v1, or one ambient loop per scene?
