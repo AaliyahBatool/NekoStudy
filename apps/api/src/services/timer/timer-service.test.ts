@@ -4,7 +4,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../../lib/db.js';
 import { redis } from '../../lib/redis.js';
 import { presenceKeys } from '../presence/keys.js';
-import { applyTimerAction, TimerError } from './timer-service.js';
+import { cancelTimer } from './timer-scheduler.js';
+import { applyTimerAction } from './timer-service.js';
+import { TimerError } from './timer-service-error.js';
 
 const roomIds = new Set<string>();
 const userIds = new Set<string>();
@@ -108,6 +110,10 @@ afterAll(async () => {
 });
 
 afterEach(async () => {
+  for (const roomId of roomIds) cancelTimer(roomId);
+  if (userIds.size > 0) {
+    await prisma.studySession.deleteMany({ where: { userId: { in: [...userIds] } } });
+  }
   if (roomIds.size > 0) {
     await redis.del(...[...roomIds].map((roomId) => presenceKeys.roomUsers(roomId)));
     await prisma.room.deleteMany({ where: { id: { in: [...roomIds] } } });
@@ -163,6 +169,30 @@ describe('timer service', () => {
     await expect(
       applyTimerAction(fixture.ownerId, 'start', { roomId: fixture.roomId, expectedVersion: 0 }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('completes an overdue focus block before applying the requested action', async () => {
+    const fixture = await createFixture();
+    await setPresent(fixture.roomId, fixture.ownerId);
+    await setTimer(fixture.roomId, {
+      mode: 'focus',
+      startedAt: new Date(Date.now() - 26 * 60_000),
+      durationMs: 25 * 60_000,
+      pausedAt: null,
+    });
+
+    const result = await applyTimerAction(fixture.ownerId, 'pause', {
+      roomId: fixture.roomId,
+      expectedVersion: 0,
+    });
+    const timer = await prisma.roomTimer.findUniqueOrThrow({ where: { roomId: fixture.roomId } });
+
+    expect(result.reason).toBe('paused');
+    expect(result.completionTimer?.mode).toBe('short_break');
+    expect(timer.mode).toBe('short_break');
+    expect(timer.pausedAt).toBeInstanceOf(Date);
+    expect(timer.version).toBe(2);
+    expect(await prisma.studySession.count({ where: { roomId: fixture.roomId } })).toBe(1);
   });
 
   it.each([

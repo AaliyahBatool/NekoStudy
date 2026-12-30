@@ -3,11 +3,24 @@ import type { SocketAck, TimerActionPayload, TimerState } from '@nekostudy/share
 import { logger } from '../../lib/logger.js';
 import { applyTimerAction } from '../../services/timer/timer-service.js';
 import type { TimerAction } from '../../services/timer/timer-service.js';
-import { TimerError } from '../../services/timer/timer-service.js';
+import { TimerError } from '../../services/timer/timer-service-error.js';
 import type { AppSocket, AppSocketServer } from '../../types/socket.js';
 import { timerActionSchema } from '../schemas/timer.js';
 
 type TimerAck = (response: SocketAck<{ timer: TimerState }>) => void;
+
+function emitCompleted(io: AppSocketServer, roomId: string, timer: TimerState): void {
+  try {
+    io.to(`room:${roomId}`).emit('timer:state', {
+      roomId,
+      timer,
+      reason: 'completed',
+      serverTime: new Date().toISOString(),
+    });
+  } catch (error) {
+    logger.error({ err: error, roomId }, 'Completed timer state could not be broadcast');
+  }
+}
 
 export function registerTimerHandler(io: AppSocketServer, socket: AppSocket): void {
   const handle = (action: TimerAction, payload: TimerActionPayload, ack: TimerAck): void => {
@@ -45,6 +58,9 @@ export function registerTimerHandler(io: AppSocketServer, socket: AppSocket): vo
       } catch (error) {
         try {
           if (error instanceof TimerError) {
+            if (error.completedTimer) {
+              emitCompleted(io, result.data.roomId, error.completedTimer);
+            }
             ack({
               ok: false,
               error: {
@@ -76,6 +92,9 @@ export function registerTimerHandler(io: AppSocketServer, socket: AppSocket): vo
       }
 
       try {
+        if (outcome.completionTimer) {
+          emitCompleted(io, result.data.roomId, outcome.completionTimer);
+        }
         io.to(`room:${result.data.roomId}`).emit('timer:state', {
           roomId: result.data.roomId,
           timer: outcome.timer,

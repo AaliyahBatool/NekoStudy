@@ -1,57 +1,18 @@
-import type { SocketErrorCode, TimerState, TimerStateEvent } from '@nekostudy/shared';
+import type { TimerState, TimerStateEvent } from '@nekostudy/shared';
 
 import { prisma } from '../../lib/db.js';
 import { redis } from '../../lib/redis.js';
 import { presenceKeys } from '../presence/keys.js';
 import { selectRoomHostId } from '../presence/room-presence.js';
 import { acquireRoomLock } from '../rooms/room-lock.js';
-import { pause, reset, resume, skip, start } from './timer-machine.js';
+import { completeTimerInTransaction } from './timer-completion.js';
+import { pause, remainingMs, reset, resume, skip, start } from './timer-machine.js';
+import { cancelTimer, scheduleTimer } from './timer-scheduler.js';
+import { TimerError } from './timer-service-error.js';
+import { toTimerState } from './timer-state.js';
 import type { TimerMachineResult } from './timer-machine.js';
 
 export type TimerAction = 'start' | 'pause' | 'resume' | 'reset' | 'skip';
-
-export class TimerError extends Error {
-  constructor(
-    public readonly code: SocketErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'TimerError';
-  }
-}
-
-function toTimerState(
-  timer: {
-    mode: string;
-    startedAt: Date | null;
-    durationMs: number | null;
-    pausedAt: Date | null;
-    accumulatedMs: number;
-    cycleCount: number;
-    version: number;
-  },
-  settings: TimerState['settings'],
-): TimerState {
-  if (
-    timer.mode !== 'idle' &&
-    timer.mode !== 'focus' &&
-    timer.mode !== 'short_break' &&
-    timer.mode !== 'long_break'
-  ) {
-    throw new TimerError('INTERNAL', 'The stored timer mode is invalid');
-  }
-
-  return {
-    mode: timer.mode,
-    startedAt: timer.startedAt?.toISOString() ?? null,
-    durationMs: timer.durationMs,
-    pausedAt: timer.pausedAt?.toISOString() ?? null,
-    accumulatedMs: timer.accumulatedMs,
-    cycleCount: timer.cycleCount,
-    version: timer.version,
-    settings,
-  };
-}
 
 function runAction(action: TimerAction, timer: TimerState, now: Date): TimerMachineResult {
   switch (action) {
@@ -72,8 +33,12 @@ export async function applyTimerAction(
   userId: string,
   action: TimerAction,
   input: { roomId: string; expectedVersion: number },
-): Promise<{ timer: TimerState; reason: TimerStateEvent['reason'] }> {
-  return prisma.$transaction(async (tx) => {
+): Promise<{
+  timer: TimerState;
+  reason: TimerStateEvent['reason'];
+  completionTimer?: TimerState;
+}> {
+  const outcome = await prisma.$transaction(async (tx) => {
     await acquireRoomLock(tx, input.roomId);
 
     const room = await tx.room.findUnique({
@@ -129,11 +94,37 @@ export async function applyTimerAction(
       longBreakMin: room.longBreakMin,
       cyclesBeforeLong: room.cyclesBeforeLong,
     };
-    const timer = toTimerState(timerRow, settings);
-    const result = runAction(action, timer, new Date());
+    let timer = toTimerState(timerRow, settings);
+    let completionTimer: TimerState | undefined;
+    const now = new Date();
+
+    if (
+      timer.mode !== 'idle' &&
+      timer.startedAt !== null &&
+      timer.pausedAt === null &&
+      remainingMs(timer, now) <= 0
+    ) {
+      const completion = await completeTimerInTransaction(tx, input.roomId, now);
+      if (completion.status === 'completed') {
+        completionTimer = completion.timer;
+        timer = completion.timer;
+      }
+    }
+
+    const result = runAction(action, timer, now);
 
     if (!result.ok) {
-      throw new TimerError('INVALID_STATE', 'This timer action is not valid in the current state');
+      if (!completionTimer) {
+        throw new TimerError(
+          'INVALID_STATE',
+          'This timer action is not valid in the current state',
+        );
+      }
+
+      return {
+        completionTimer,
+        actionFailed: true,
+      };
     }
 
     const nextTimer = result.state;
@@ -151,6 +142,27 @@ export async function applyTimerAction(
       },
     });
 
-    return { timer: nextTimer, reason: result.reason };
+    return { timer: nextTimer, reason: result.reason, completionTimer };
   });
+
+  const nextState = 'timer' in outcome ? outcome.timer : outcome.completionTimer;
+  cancelTimer(input.roomId);
+  if (
+    nextState &&
+    nextState.mode !== 'idle' &&
+    nextState.startedAt !== null &&
+    nextState.pausedAt === null
+  ) {
+    await scheduleTimer(input.roomId);
+  }
+
+  if ('actionFailed' in outcome) {
+    throw new TimerError(
+      'INVALID_STATE',
+      'This timer action is not valid in the current state',
+      outcome.completionTimer,
+    );
+  }
+
+  return outcome;
 }

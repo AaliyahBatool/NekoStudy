@@ -14,11 +14,15 @@ import type {
 } from '@nekostudy/shared';
 import type { SocketData } from '../../types/socket.js';
 
-import { applyTimerAction, TimerError } from '../../services/timer/timer-service.js';
+import { applyTimerAction } from '../../services/timer/timer-service.js';
+import { TimerError } from '../../services/timer/timer-service-error.js';
 import { registerTimerHandler } from './timer.js';
 
 vi.mock('../../services/timer/timer-service.js', () => ({
   applyTimerAction: vi.fn(),
+}));
+
+vi.mock('../../services/timer/timer-service-error.js', () => ({
   TimerError: class TimerError extends Error {
     code: string;
 

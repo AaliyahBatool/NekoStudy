@@ -8,6 +8,7 @@ import { clearRoomPresence, leaveSpecificRoomPresence } from '../presence/room-p
 import { getSocketServer } from '../../socket/runtime.js';
 import { withUserLock } from '../presence/user-lock.js';
 import { randomBytes } from 'node:crypto';
+import { cancelTimer } from '../timer/timer-scheduler.js';
 
 export type RoomSettingsUpdate = {
   name?: string;
@@ -317,6 +318,7 @@ export async function closeRoom(roomId: string, userId: string) {
     return withSceneUrls(updatedRoom);
   });
 
+  cancelTimer(roomId);
   const affectedUserIds = await clearRoomPresence(roomId);
   evictRoomSockets(roomId, affectedUserIds, 'room:closed');
   return room;
@@ -329,6 +331,7 @@ export async function deleteRoom(roomId: string, userId: string): Promise<void> 
     await tx.room.delete({ where: { id: roomId } });
   });
 
+  cancelTimer(roomId);
   const affectedUserIds = await clearRoomPresence(roomId);
   evictRoomSockets(roomId, affectedUserIds, 'room:deleted');
 }
