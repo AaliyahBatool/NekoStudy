@@ -1,4 +1,4 @@
-import type { MemberStatus, RoomSnapshot, TimerMode } from '@nekostudy/shared';
+import type { ChatMessage, MemberStatus, RoomSnapshot, TimerMode } from '@nekostudy/shared';
 
 import { prisma } from '../../lib/db.js';
 import { redis } from '../../lib/redis.js';
@@ -8,14 +8,6 @@ import { presenceKeys } from '../presence/keys.js';
 const VALID_STATUSES = new Set<MemberStatus>(['focusing', 'break', 'away']);
 
 const VALID_TIMER_MODES = new Set<TimerMode>(['idle', 'focus', 'short_break', 'long_break']);
-
-interface ChatMessage {
-  id: string;
-  userId: string;
-  displayName: string;
-  text: string;
-  createdAt: string;
-}
 
 function parseChatMessage(value: string): ChatMessage | null {
   try {

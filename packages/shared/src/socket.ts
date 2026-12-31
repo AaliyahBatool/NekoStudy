@@ -40,6 +40,24 @@ export type MemberStatus = 'focusing' | 'break' | 'away';
 
 export type TimerMode = 'idle' | 'focus' | 'short_break' | 'long_break';
 
+export interface ChatMessage {
+  id: string;
+  userId: string;
+  displayName: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface ChatSendPayload {
+  roomId: string;
+  text: string;
+}
+
+export interface ChatMessageEvent {
+  roomId: string;
+  message: ChatMessage;
+}
+
 export interface RoomSnapshot {
   room: {
     id: string;
@@ -85,13 +103,7 @@ export interface RoomSnapshot {
     version: number;
   };
 
-  chat: Array<{
-    id: string;
-    userId: string;
-    displayName: string;
-    text: string;
-    createdAt: string;
-  }>;
+  chat: ChatMessage[];
 
   serverTime: string;
 }
@@ -170,6 +182,8 @@ export interface ClientToServerEvents {
     payload: TimerActionPayload,
     ack: (response: SocketAck<{ timer: TimerState }>) => void,
   ) => void;
+
+  'chat:send': (payload: ChatSendPayload, ack: (response: SocketAck) => void) => void;
 }
 
 // -----------------------------------------------
@@ -188,6 +202,7 @@ export interface ServerToClientEvents {
   'room:closed': (payload: { roomId: string }) => void;
   'room:deleted': (payload: { roomId: string }) => void;
   'timer:state': (payload: TimerStateEvent) => void;
+  'chat:message': (payload: ChatMessageEvent) => void;
 }
 
 // Socket.IO uses this empty event map because we define no inter-server events.

@@ -9,6 +9,7 @@ import { getSocketServer } from '../../socket/runtime.js';
 import { withUserLock } from '../presence/user-lock.js';
 import { randomBytes } from 'node:crypto';
 import { cancelTimer } from '../timer/timer-scheduler.js';
+import { clearRoomChat } from '../chat/chat-service.js';
 
 export type RoomSettingsUpdate = {
   name?: string;
@@ -332,6 +333,7 @@ export async function deleteRoom(roomId: string, userId: string): Promise<void> 
   });
 
   cancelTimer(roomId);
+  await clearRoomChat(roomId);
   const affectedUserIds = await clearRoomPresence(roomId);
   evictRoomSockets(roomId, affectedUserIds, 'room:deleted');
 }
