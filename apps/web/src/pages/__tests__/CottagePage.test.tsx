@@ -93,6 +93,7 @@ function createFixture(
           joinedAt: '2026-01-01T00:01:00.000Z',
         },
       ],
+      chat: [],
       hostId: 'owner-1',
       timer: {
         mode: 'idle',
@@ -110,7 +111,6 @@ function createFixture(
         },
       },
       agenda: { items: [], version: 0 },
-      chat: [],
       serverTime: '2026-01-01T00:02:00.000Z',
     },
   };
@@ -190,12 +190,14 @@ function renderCottagePage(
     fire: (event: string, payload?: unknown) => void;
     setNextTimerAck: (response: unknown) => void;
     suppressNextTimerAck: () => void;
+    setNextChatAck: (response: unknown) => void;
   }> = [];
 
   ioMock.mockImplementation(() => {
     const listeners = new Map<string, SocketListener>();
     let nextTimerAck: unknown;
     let suppressTimerAck = false;
+    let nextChatAck: unknown;
     const emit = vi.fn((event: string, payload?: unknown, ack?: (response: unknown) => void) => {
       if (event === 'time:sync') {
         const clientSentAt = (payload as { clientSentAt: number }).clientSentAt;
@@ -214,6 +216,10 @@ function renderCottagePage(
         }
         suppressTimerAck = false;
         nextTimerAck = undefined;
+      }
+      if (event === 'chat:send') {
+        ack?.(nextChatAck ?? { ok: true });
+        nextChatAck = undefined;
       }
     });
     const timeoutEmit = vi.fn(
@@ -249,6 +255,9 @@ function renderCottagePage(
       },
       suppressNextTimerAck() {
         suppressTimerAck = true;
+      },
+      setNextChatAck(response: unknown) {
+        nextChatAck = response;
       },
     };
 
@@ -534,6 +543,176 @@ describe('CottagePage', () => {
       '/api/v1/rooms/' + fixture.room.id,
       expect.objectContaining({ method: 'GET' }),
     );
+  });
+
+  it('renders chat messages from the room snapshot', async () => {
+    const fixture = createFixture();
+    fixture.snapshot.chat = [
+      {
+        id: 'chat-1',
+        userId: 'user-2',
+        displayName: 'Ari',
+        text: 'Hello from the cottage',
+        createdAt: '2026-01-01T12:34:00.000Z',
+      },
+    ];
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+
+    expect(await screen.findByText('Hello from the cottage')).toBeTruthy();
+  });
+
+  it('appends matching chat messages, ignores another cottage, and dedupes ids', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+    act(() => socket.fire('connect'));
+    await screen.findByRole('log', { name: copy.chat.title });
+
+    const event = {
+      roomId: fixture.room.id,
+      message: {
+        id: 'chat-live-1',
+        userId: 'user-2',
+        displayName: 'Ari',
+        text: 'A live message',
+        createdAt: '2026-01-01T12:35:00.000Z',
+      },
+    };
+    act(() => {
+      socket.fire('chat:message', { ...event, roomId: 'another-cottage' });
+      socket.fire('chat:message', event);
+      socket.fire('chat:message', event);
+    });
+
+    expect(screen.getAllByText('A live message')).toHaveLength(1);
+  });
+
+  it('sends trimmed text on Enter, clears the input, restores focus, and scrolls to the latest message', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+    act(() => socket.fire('connect'));
+
+    const input = await screen.findByRole('textbox', { name: copy.chat.placeholder });
+    const log = screen.getByRole('log', { name: copy.chat.title });
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1_000 });
+    Object.defineProperty(log, 'clientHeight', { configurable: true, value: 100 });
+    log.scrollTop = 0;
+    fireEvent.scroll(log);
+    fireEvent.change(input, { target: { value: '  hello there  ' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    const form = input.closest('form');
+    if (!form) throw new Error('Chat form was not rendered');
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(input).toHaveProperty('value', ''));
+    expect(document.activeElement).toBe(input);
+    await waitFor(() => expect(log.scrollTop).toBe(1_000));
+    const chatCall = socket.emit.mock.calls.find(([event]) => event === 'chat:send');
+    expect(chatCall?.[1]).toEqual({ roomId: fixture.room.id, text: 'hello there' });
+  });
+
+  it('renders message markup as literal text without creating an image element', async () => {
+    const fixture = createFixture();
+    const unsafeText = '<img src=x onerror=alert(1)>';
+    fixture.snapshot.chat = [
+      {
+        id: 'literal-markup',
+        userId: 'user-2',
+        displayName: 'Ari',
+        text: unsafeText,
+        createdAt: '2026-01-01T12:35:00.000Z',
+      },
+    ];
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+
+    const log = await screen.findByRole('log', { name: copy.chat.title });
+    expect(log.textContent).toContain(unsafeText);
+    expect(log.querySelector('img')).toBeNull();
+  });
+
+  it('keeps text and shows a rate-limit notice after a RATE_LIMITED acknowledgement', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+    act(() => socket.fire('connect'));
+    socket.setNextChatAck({
+      ok: false,
+      error: { code: 'RATE_LIMITED', message: 'You are sending messages too quickly.' },
+    });
+
+    const input = await screen.findByRole('textbox', { name: copy.chat.placeholder });
+    fireEvent.change(input, { target: { value: 'please keep this' } });
+    fireEvent.click(screen.getByRole('button', { name: copy.chat.send }));
+
+    expect(await screen.findByText(copy.chat.rateLimited)).toBeTruthy();
+    expect(input).toHaveProperty('value', 'please keep this');
+  });
+
+  it('disables chat input and send button until the socket is connected', async () => {
+    const fixture = createFixture();
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    const input = await screen.findByRole('textbox', { name: copy.chat.placeholder });
+    const sendButton = screen.getByRole('button', { name: copy.chat.send });
+    expect((input as HTMLInputElement).disabled).toBe(true);
+    expect((sendButton as HTMLButtonElement).disabled).toBe(true);
+
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+    act(() => socket.fire('connect'));
+
+    await waitFor(() => expect((input as HTMLInputElement).disabled).toBe(false));
+  });
+
+  it('replaces chat messages with the reconnect snapshot', async () => {
+    const fixture = createFixture();
+    fixture.snapshot.chat = [
+      {
+        id: 'before-reconnect',
+        userId: 'user-2',
+        displayName: 'Ari',
+        text: 'Old message',
+        createdAt: '2026-01-01T12:00:00.000Z',
+      },
+    ];
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+    act(() => socket.fire('connect'));
+    expect(await screen.findByText('Old message')).toBeTruthy();
+
+    act(() => socket.fire('disconnect'));
+    fixture.snapshot.chat = [
+      {
+        id: 'after-reconnect',
+        userId: 'owner-1',
+        displayName: 'Mina',
+        text: 'Fresh snapshot message',
+        createdAt: '2026-01-01T12:10:00.000Z',
+      },
+    ];
+    act(() => socket.fire('connect'));
+
+    expect(await screen.findByText('Fresh snapshot message')).toBeTruthy();
+    expect(screen.queryByText('Old message')).toBeNull();
   });
 
   it('lets the owner update the timer settings', async () => {

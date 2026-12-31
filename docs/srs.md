@@ -107,9 +107,11 @@ No deadlines: milestones are ordered, not dated. Each milestone ends in a workin
 
 ### Chat (ephemeral)
 
-- [ ] Members send and receive messages in real time
-- [ ] Recent messages (last 50) load on join; messages expire after a few hours
+- [x] Members send and receive messages in real time
+- [x] Recent messages (last 50) load on join; messages expire after a few hours
 - [ ] Members can mute another member locally
+
+Local mute is not planned for v1.
 
 ### Notifications (in-app)
 

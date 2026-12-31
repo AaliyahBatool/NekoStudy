@@ -11,13 +11,14 @@ A real-time study app built around calm window views and small study cottages. T
 - List, view, update, close, reopen, delete, and leave cottages
 - Permanent door keys with a preview and join flow
 - Live presence, neighbour list, and host handoff over Socket.IO
+- Ephemeral cottage chat with per-user rate limiting
 - Shared timer with host controls, synchronized countdowns, and focus-session logging
 - Reduced-motion handling for scene video
 - React pages for Home, Cottage, Invite, and Auth
 
 ## Roadmap
 
-- Agenda, notes, chat, focus statistics, and streaks
+- Agenda, notes, focus statistics, and streaks
 - Neighbour status controls and moderation
 - Production asset domain and deployment improvements
 
@@ -111,7 +112,7 @@ pnpm format:check
 - Render's free web service sleeps after 15 minutes without inbound traffic; waking takes about a minute.
 - Render Key Value free data is in-memory and can be lost when the service restarts. Presence is cleared at startup; it is not durable storage.
 - The public `r2.dev` endpoint is rate-limited and intended for development traffic.
-- Shared timer, agenda, notes, chat, focus statistics, and tea break status flow are not implemented yet.
+- Agenda, notes, focus statistics, and tea break status flow are not implemented yet.
 
 ## Deployment
 

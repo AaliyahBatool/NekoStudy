@@ -1,5 +1,6 @@
 import { prisma } from '../../lib/db.js';
 import { AppError } from '../../lib/errors.js';
+import { logger } from '../../lib/logger.js';
 import { MAX_OWNED_ROOMS } from '@nekostudy/shared';
 import { resolveAssetUrl } from '../scenes/scene-service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -333,9 +334,11 @@ export async function deleteRoom(roomId: string, userId: string): Promise<void> 
   });
 
   cancelTimer(roomId);
-  await clearRoomChat(roomId);
   const affectedUserIds = await clearRoomPresence(roomId);
   evictRoomSockets(roomId, affectedUserIds, 'room:deleted');
+  await clearRoomChat(roomId).catch((error: unknown) =>
+    logger.warn({ err: error, roomId }, 'Could not clear chat for deleted cottage'),
+  );
 }
 
 export async function leaveRoom(roomId: string, userId: string): Promise<void> {

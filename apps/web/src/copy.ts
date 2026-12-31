@@ -91,6 +91,15 @@ export const copy = {
     saveError: 'We could not save the timer settings. Please try again.',
     nextBlockHint: 'Changes apply from the next timer block.',
   },
+  chat: {
+    title: 'Cottage chat',
+    placeholder: 'Write a message…',
+    send: 'Send',
+    empty: 'No messages yet. Say hello.',
+    rateLimited: 'You are sending messages too quickly.',
+    serverUnreachable: "Couldn't reach the server. Try again.",
+    characterCount: (count: number) => `${count}/500`,
+  },
   navigation: {
     home: 'Home',
     stats: 'Stats',
