@@ -29,6 +29,7 @@ import {
 
 import { registerRoomLeaveHandler } from './socket/handlers/room-leave.js';
 import { registerTimerHandler } from './socket/handlers/timer.js';
+import { registerChatHandler } from './socket/handlers/chat.js';
 import { cancelAllTimers, recoverTimers } from './services/timer/timer-scheduler.js';
 
 import { clearStalePresence } from './services/presence/startup-cleanup.js';
@@ -113,6 +114,7 @@ io.on('connection', (socket) => {
   registerRoomJoinHandler(io, socket);
   registerRoomLeaveHandler(io, socket);
   registerTimerHandler(io, socket);
+  registerChatHandler(io, socket);
 
   logger.debug({ userId, socketId: socket.id }, 'Socket presence registered');
 

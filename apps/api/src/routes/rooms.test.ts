@@ -6,6 +6,7 @@ import app from '../app.js';
 import { DEFAULT_SCENE_ID } from '../constants/auth.js';
 import { prisma } from '../lib/db.js';
 import { redis } from '../lib/redis.js';
+import { presenceKeys } from '../services/presence/keys.js';
 
 type SignupResponse = {
   user: {
@@ -688,6 +689,8 @@ describe('Cottage creation concurrency', () => {
 
     it('allows the owner to delete a cottage and preserves historical study sessions', async () => {
       const cottage = await createOwnedCottage('Cottage to Delete');
+      const roomChatKey = presenceKeys.roomChat(cottage.id);
+      await redis.rpush(roomChatKey, JSON.stringify({ id: 'ephemeral-message' }));
 
       await prisma.agendaItem.create({
         data: {
@@ -720,6 +723,7 @@ describe('Cottage creation concurrency', () => {
         expect(await prisma.roomMember.findMany({ where: { roomId: cottage.id } })).toHaveLength(0);
         expect(await prisma.roomTimer.findUnique({ where: { roomId: cottage.id } })).toBeNull();
         expect(await prisma.agendaItem.findMany({ where: { roomId: cottage.id } })).toHaveLength(0);
+        expect(await redis.exists(roomChatKey)).toBe(0);
 
         const preservedSession = await prisma.studySession.findUniqueOrThrow({
           where: { id: studySession.id },
