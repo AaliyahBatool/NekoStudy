@@ -15,6 +15,7 @@ import { copy } from '../copy';
 import { CottageActions } from '../components/CottageActions';
 import { DoorKeyPanel } from '../components/DoorKeyPanel';
 import { TimerPanel } from '../components/TimerPanel';
+import { TimerSettingsPanel } from '../components/TimerSettingsPanel';
 import type { TimerAction } from '../components/TimerPanel';
 import { useAuth } from '../features/auth/use-auth';
 import { ApiError, getRoom } from '../lib/api-client';
@@ -410,6 +411,14 @@ export function CottagePage() {
               pending={pendingTimerAction !== null}
               notice={timerNotice}
               onAction={sendTimerAction}
+            />
+          )}
+          {room.isOwner && (
+            <TimerSettingsPanel
+              roomId={room.id}
+              focusMin={room.focusMin}
+              shortBreakMin={room.shortBreakMin}
+              longBreakMin={room.longBreakMin}
             />
           )}
           {room.isOwner && room.inviteUrl && (

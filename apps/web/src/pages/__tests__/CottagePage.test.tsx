@@ -26,6 +26,10 @@ interface CottageFixture {
     isOwner: boolean;
     memberCount: number;
     closedAt: string | null;
+    focusMin: number;
+    shortBreakMin: number;
+    longBreakMin: number;
+    cyclesBeforeLong: number;
     inviteUrl?: string;
     scene: {
       name: string;
@@ -52,6 +56,10 @@ function createFixture(
     isOwner: true,
     memberCount: 2,
     closedAt: null,
+    focusMin: 25,
+    shortBreakMin: 5,
+    longBreakMin: 15,
+    cyclesBeforeLong: 4,
     inviteUrl: 'https://nekostudy.example/invite/room-code-1234567890',
     scene: {
       name: sceneName,
@@ -125,7 +133,7 @@ function renderCottagePage(
   initialRoomId: string,
   authUserId = 'owner-1',
 ) {
-  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
     if (url.endsWith('/api/v1/me')) {
@@ -151,6 +159,11 @@ function renderCottagePage(
 
     if (!fixture) {
       throw new Error('Unexpected API request: ' + url);
+    }
+
+    if (init?.method === 'PATCH') {
+      if (typeof init.body !== 'string') throw new Error('PATCH body was not serialized');
+      Object.assign(fixture.room, JSON.parse(init.body) as Partial<CottageFixture['room']>);
     }
 
     return Promise.resolve(
@@ -521,6 +534,42 @@ describe('CottagePage', () => {
       '/api/v1/rooms/' + fixture.room.id,
       expect.objectContaining({ method: 'GET' }),
     );
+  });
+
+  it('lets the owner update the timer settings', async () => {
+    const fixture = createFixture();
+    const { fetchMock } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+
+    const focusInput = await screen.findByRole('spinbutton', { name: copy.timerSettings.focus });
+    const shortBreakInput = screen.getByRole('spinbutton', {
+      name: copy.timerSettings.shortBreak,
+    });
+    const longBreakInput = screen.getByRole('spinbutton', { name: copy.timerSettings.longBreak });
+    fireEvent.change(focusInput, { target: { value: '30' } });
+    fireEvent.change(shortBreakInput, { target: { value: '6' } });
+    fireEvent.change(longBreakInput, { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: copy.timerSettings.save }));
+
+    expect(await screen.findByText(copy.timerSettings.saved)).toBeTruthy();
+    const patchCall = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH');
+    expect(patchCall?.[0]).toBe('/api/v1/rooms/' + fixture.room.id);
+    const patchBody = patchCall?.[1]?.body;
+    expect(typeof patchBody).toBe('string');
+    expect(JSON.parse(patchBody as string)).toEqual({
+      focusMin: 30,
+      shortBreakMin: 6,
+      longBreakMin: 20,
+    });
+    expect(patchCall?.[1]?.headers).toEqual(expect.objectContaining({ 'x-csrf-protection': '1' }));
+  });
+
+  it('does not show timer settings to a neighbour', async () => {
+    const fixture = createFixture();
+    fixture.room.isOwner = false;
+    renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id, 'user-2');
+
+    await screen.findByRole('heading', { name: fixture.room.name });
+    expect(screen.queryByRole('heading', { name: copy.timerSettings.title })).toBeNull();
   });
 
   it('adds a neighbour after presence:joined', async () => {
