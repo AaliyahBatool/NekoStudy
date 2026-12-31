@@ -25,12 +25,18 @@ export function ChatPanel({ messages, ownUserId, connected, onSend }: ChatPanelP
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const logRef = useRef<HTMLOListElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const shouldScrollRef = useRef(true);
+  const forceScrollRef = useRef(false);
+  const [scrollToLatestVersion, setScrollToLatestVersion] = useState(0);
 
   useEffect(() => {
     const log = logRef.current;
-    if (log && shouldScrollRef.current) log.scrollTop = log.scrollHeight;
-  }, [messages]);
+    if (log && (shouldScrollRef.current || forceScrollRef.current)) {
+      log.scrollTop = log.scrollHeight;
+      forceScrollRef.current = false;
+    }
+  }, [messages, scrollToLatestVersion]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,6 +49,10 @@ export function ChatPanel({ messages, ownUserId, connected, onSend }: ChatPanelP
       const result = await onSend(trimmed);
       if (result.ok) {
         setText('');
+        shouldScrollRef.current = true;
+        forceScrollRef.current = true;
+        setScrollToLatestVersion((version) => version + 1);
+        inputRef.current?.focus();
       } else {
         setNotice(result.message);
       }
@@ -90,7 +100,7 @@ export function ChatPanel({ messages, ownUserId, connected, onSend }: ChatPanelP
         </label>
         <input
           autoComplete="off"
-          disabled={!connected || pending}
+          disabled={!connected}
           id="cottage-chat-input"
           maxLength={500}
           onChange={(event) => {
@@ -98,6 +108,7 @@ export function ChatPanel({ messages, ownUserId, connected, onSend }: ChatPanelP
             setNotice(null);
           }}
           placeholder={copy.chat.placeholder}
+          ref={inputRef}
           type="text"
           value={text}
         />

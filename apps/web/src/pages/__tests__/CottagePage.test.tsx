@@ -594,7 +594,7 @@ describe('CottagePage', () => {
     expect(screen.getAllByText('A live message')).toHaveLength(1);
   });
 
-  it('sends trimmed text and clears the input after an ok acknowledgement', async () => {
+  it('sends trimmed text on Enter, clears the input, restores focus, and scrolls to the latest message', async () => {
     const fixture = createFixture();
     const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
     await waitFor(() => expect(sockets).toHaveLength(1));
@@ -603,12 +603,46 @@ describe('CottagePage', () => {
     act(() => socket.fire('connect'));
 
     const input = await screen.findByRole('textbox', { name: copy.chat.placeholder });
+    const log = screen.getByRole('log', { name: copy.chat.title });
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1_000 });
+    Object.defineProperty(log, 'clientHeight', { configurable: true, value: 100 });
+    log.scrollTop = 0;
+    fireEvent.scroll(log);
     fireEvent.change(input, { target: { value: '  hello there  ' } });
-    fireEvent.click(screen.getByRole('button', { name: copy.chat.send }));
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    const form = input.closest('form');
+    if (!form) throw new Error('Chat form was not rendered');
+    fireEvent.submit(form);
 
     await waitFor(() => expect(input).toHaveProperty('value', ''));
+    expect(document.activeElement).toBe(input);
+    await waitFor(() => expect(log.scrollTop).toBe(1_000));
     const chatCall = socket.emit.mock.calls.find(([event]) => event === 'chat:send');
     expect(chatCall?.[1]).toEqual({ roomId: fixture.room.id, text: 'hello there' });
+  });
+
+  it('renders message markup as literal text without creating an image element', async () => {
+    const fixture = createFixture();
+    const unsafeText = '<img src=x onerror=alert(1)>';
+    fixture.snapshot.chat = [
+      {
+        id: 'literal-markup',
+        userId: 'user-2',
+        displayName: 'Ari',
+        text: unsafeText,
+        createdAt: '2026-01-01T12:35:00.000Z',
+      },
+    ];
+    const { sockets } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0];
+    if (!socket) throw new Error('Socket was not created');
+
+    act(() => socket.fire('connect'));
+
+    const log = await screen.findByRole('log', { name: copy.chat.title });
+    expect(log.textContent).toContain(unsafeText);
+    expect(log.querySelector('img')).toBeNull();
   });
 
   it('keeps text and shows a rate-limit notice after a RATE_LIMITED acknowledgement', async () => {
