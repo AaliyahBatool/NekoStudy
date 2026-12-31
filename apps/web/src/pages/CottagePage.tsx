@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 
 import type {
+  ChatMessage,
   ClientToServerEvents,
   RoomSnapshot,
   ServerToClientEvents,
@@ -13,6 +14,8 @@ import type {
 } from '@nekostudy/shared';
 import { copy } from '../copy';
 import { CottageActions } from '../components/CottageActions';
+import { ChatPanel } from '../components/ChatPanel';
+import type { ChatSendResult } from '../components/ChatPanel';
 import { DoorKeyPanel } from '../components/DoorKeyPanel';
 import { TimerPanel } from '../components/TimerPanel';
 import { TimerSettingsPanel } from '../components/TimerSettingsPanel';
@@ -60,6 +63,7 @@ export function CottagePage() {
   const navigate = useNavigate();
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null);
   const [timer, setTimer] = useState<TimerState | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [pendingTimerAction, setPendingTimerAction] = useState<TimerAction | null>(null);
   const [timerNotice, setTimerNotice] = useState<string | null>(null);
@@ -113,6 +117,39 @@ export function CottagePage() {
     );
   };
 
+  const sendChatMessage = useCallback(
+    (text: string): Promise<ChatSendResult> =>
+      new Promise((resolve) => {
+        const socket = socketRef.current;
+        if (!socket?.connected) {
+          resolve({ ok: false, message: copy.chat.serverUnreachable });
+          return;
+        }
+
+        socket
+          .timeout(5_000)
+          .emit('chat:send', { roomId, text: text.trim() }, (error, response) => {
+            if (error || !response) {
+              resolve({ ok: false, message: copy.chat.serverUnreachable });
+              return;
+            }
+            if (response.ok) {
+              resolve({ ok: true });
+              return;
+            }
+
+            resolve({
+              ok: false,
+              message:
+                response.error.code === 'RATE_LIMITED'
+                  ? copy.chat.rateLimited
+                  : response.error.message,
+            });
+          });
+      }),
+    [roomId],
+  );
+
   const roomQuery = useQuery({
     queryKey: ['room', roomId],
     queryFn: () => getRoom(roomId),
@@ -163,6 +200,7 @@ export function CottagePage() {
 
         setSocketError(null);
         setSnapshot(response.snapshot);
+        setMessages(response.snapshot.chat.slice(-100));
         timerRef.current = response.snapshot.timer;
         setTimer(response.snapshot.timer);
         if (!clockSyncedRef.current) {
@@ -188,11 +226,20 @@ export function CottagePage() {
       }
 
       setSnapshot(nextSnapshot);
+      setMessages(nextSnapshot.chat.slice(-100));
       timerRef.current = nextSnapshot.timer;
       setTimer(nextSnapshot.timer);
       if (!clockSyncedRef.current) {
         setClockOffsetMs(Date.parse(nextSnapshot.serverTime) - Date.now());
       }
+    });
+
+    socket.on('chat:message', ({ roomId: messageRoomId, message }) => {
+      if (messageRoomId !== roomId) return;
+      setMessages((current) => {
+        if (current.some((existing) => existing.id === message.id)) return current;
+        return [...current, message].slice(-100);
+      });
     });
 
     socket.on('timer:state', ({ timer: nextTimer, reason }) => {
@@ -411,6 +458,14 @@ export function CottagePage() {
               pending={pendingTimerAction !== null}
               notice={timerNotice}
               onAction={sendTimerAction}
+            />
+          )}
+          {!isClosed && (
+            <ChatPanel
+              messages={messages}
+              ownUserId={auth.data?.user.id}
+              connected={connectionStatus === 'connected'}
+              onSend={sendChatMessage}
             />
           )}
           {room.isOwner && (
