@@ -57,6 +57,10 @@ export interface CottageRoom {
   isOwner: boolean;
   memberCount: number;
   closedAt: string | null;
+  focusMin: number;
+  shortBreakMin: number;
+  longBreakMin: number;
+  cyclesBeforeLong: number;
   inviteUrl?: string;
   scene: {
     name: string;
@@ -69,6 +73,23 @@ export interface CottageRoom {
 export interface CreateRoomInput {
   name: string;
   sceneId: string;
+}
+
+export interface UpdateRoomSettingsInput {
+  focusMin?: number;
+  shortBreakMin?: number;
+  longBreakMin?: number;
+}
+
+export function updateRoomSettings(
+  roomId: string,
+  input: UpdateRoomSettingsInput,
+): Promise<{ room: CottageRoom }> {
+  return request<{ room: CottageRoom }>('/api/v1/rooms/' + encodeURIComponent(roomId), {
+    method: 'PATCH',
+    body: input,
+    csrf: true,
+  });
 }
 
 export function createRoom(input: CreateRoomInput): Promise<{ room: CottageRoom }> {
@@ -147,7 +168,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function request<T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST' | 'DELETE';
+    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
     body?: unknown;
     csrf?: boolean;
   } = {},

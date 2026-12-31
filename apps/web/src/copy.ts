@@ -80,6 +80,17 @@ export const copy = {
     longFocusDone: 'Focus done, long tea break time.',
     teaBreakOver: 'Tea break over.',
   },
+  timerSettings: {
+    title: 'Timer settings',
+    focus: 'Focus (minutes)',
+    shortBreak: 'Tea break (minutes)',
+    longBreak: 'Long tea break (minutes)',
+    save: 'Save settings',
+    saving: 'Saving…',
+    saved: 'Timer settings saved.',
+    saveError: 'We could not save the timer settings. Please try again.',
+    nextBlockHint: 'Changes apply from the next timer block.',
+  },
   navigation: {
     home: 'Home',
     stats: 'Stats',

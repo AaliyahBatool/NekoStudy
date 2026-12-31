@@ -1,0 +1,99 @@
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--color-room-glass-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-room-glass);
+  box-shadow: var(--shadow-room-card);
+  color: var(--color-room-text);
+  backdrop-filter: blur(18px);
+}
+
+.panel h2 {
+  margin: 0;
+  color: var(--color-room-eyebrow);
+  font-size: var(--font-size-eyebrow);
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-eyebrow);
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.fields {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.field {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+  color: var(--color-room-text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-room-glass-border);
+  border-radius: var(--radius-button);
+  background: var(--color-room-glass-strong);
+  color: var(--color-room-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.field input:focus-visible,
+.saveButton:focus-visible {
+  outline: 3px solid var(--color-room-eyebrow);
+  outline-offset: 2px;
+}
+
+.saveButton {
+  justify-self: start;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-room-glass-border);
+  border-radius: var(--radius-button);
+  background: var(--color-room-glass-strong);
+  color: var(--color-room-text);
+  font: inherit;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.saveButton:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.form p {
+  margin: 0;
+  color: var(--color-room-eyebrow);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+}
+
+.form p[role='alert'] {
+  color: var(--color-danger);
+}
+
+.hint {
+  color: var(--color-room-text-muted) !important;
+}
+
+@media (max-width: 520px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
