@@ -2,7 +2,6 @@
 
 <img width="2000" height="570" alt="NekoStudy-cropped" src="https://github.com/user-attachments/assets/3f9a6771-174e-4d6b-a8b5-ef67c3bdbbb5" />
 
-
 **A real-time study app built around calm window views and small shared study cottages.**
 
 Join a cottage with a door key, share a synchronized focus timer with your neighbours, chat, and study together against a looping scene.
@@ -16,7 +15,6 @@ Join a cottage with a door key, share a synchronized focus timer with your neigh
 ![Redis](https://img.shields.io/badge/Redis-presence%20%26%20limits-dc382d?logo=redis&logoColor=white)
 
 ### [▶ Live demo: nekostudy.onrender.com](https://nekostudy.onrender.com/)
-
 
 </div>
 
@@ -35,16 +33,16 @@ Add after capturing (keep files small, ~1200px wide):
 
 ## Features
 
-| Area                      | What you can do                                                                                                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accounts**              | Sign up, sign in, stay signed in with rotating refresh tokens, sign out                                                               |
-| **Cottages**              | Create up to five cottages, pick a window view, rename, change timer lengths, close, reopen, delete, or leave                         |
-| **Door keys**             | Every cottage has a permanent door key link. Anyone with it gets a preview (open, closed or full) and can join after signing in      |
-| **Window views**          | Nine looping scene videos with poster images, served from Cloudflare R2, with reduced-motion support                                  |
-| **Live neighbours**       | See who is in the cottage right now. Joins, leaves and host changes appear instantly, across every tab                                |
-| **Shared timer**          | The host starts, pauses, resumes, skips or resets. Everyone sees the same countdown, and focus, tea break and long tea break cycle   |
-| **Focus sessions**        | When a focus block completes, a study session is recorded for every neighbour who was present                                         |
-| **Cottage chat**          | Ephemeral real-time chat (last 100 messages, 3-hour expiry, never stored in Postgres) with a per-user rate limit                      |
+| Area                      | What you can do                                                                                                                        |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Accounts**              | Sign up, sign in, stay signed in with rotating refresh tokens, sign out                                                                |
+| **Cottages**              | Create up to five cottages, pick a window view, rename, change timer lengths, close, reopen, delete, or leave                          |
+| **Door keys**             | Every cottage has a permanent door key link. Anyone with it gets a preview (open, closed or full) and can join after signing in        |
+| **Window views**          | Nine looping scene videos with poster images, served from Cloudflare R2, with reduced-motion support                                   |
+| **Live neighbours**       | See who is in the cottage right now. Joins, leaves and host changes appear instantly, across every tab                                 |
+| **Shared timer**          | The host starts, pauses, resumes, skips or resets. Everyone sees the same countdown, and focus, tea break and long tea break cycle     |
+| **Focus sessions**        | When a focus block completes, a study session is recorded for every neighbour who was present                                          |
+| **Cottage chat**          | Ephemeral real-time chat (last 100 messages, 3-hour expiry, never stored in Postgres) with a per-user rate limit                       |
 | **Resilient connections** | A "reconnecting" state, automatic re-join with a fresh snapshot, and timers that survive refreshes, second devices and server restarts |
 
 > The UI uses a small vocabulary: cottage (room), neighbour (member), door key (invite link), window view (scene), tea break (break). Code, API and database keep the plain names; see the [glossary](docs/glossary.md).
@@ -103,13 +101,13 @@ flowchart LR
 
 ### Where each kind of data lives
 
-| Data                                                                      | Store           | Why                                                             |
-| ------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------- |
-| Users, cottages, memberships, timer state, auth sessions, study sessions  | **Postgres**    | Durable, relational, needs transactions and constraints         |
-| Who is present, which cottage a user is active in, disconnect deadlines   | **Redis**       | Changes every few seconds and should vanish on disconnect       |
-| Chat (last 100, 3 h TTL) and rate-limit counters                          | **Redis**       | Ephemeral by design (privacy), with expiry for free             |
-| Scene videos and thumbnails                                               | **Cloudflare R2** | Cheap storage, no egress fees, loaded directly by the browser |
-| The cottage host                                                          | _derived_       | Owner if present, otherwise the earliest-joined present neighbour. Never stored, so it cannot go stale |
+| Data                                                                     | Store             | Why                                                                                                    |
+| ------------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------ |
+| Users, cottages, memberships, timer state, auth sessions, study sessions | **Postgres**      | Durable, relational, needs transactions and constraints                                                |
+| Who is present, which cottage a user is active in, disconnect deadlines  | **Redis**         | Changes every few seconds and should vanish on disconnect                                              |
+| Chat (last 100, 3 h TTL) and rate-limit counters                         | **Redis**         | Ephemeral by design (privacy), with expiry for free                                                    |
+| Scene videos and thumbnails                                              | **Cloudflare R2** | Cheap storage, no egress fees, loaded directly by the browser                                          |
+| The cottage host                                                         | _derived_         | Owner if present, otherwise the earliest-joined present neighbour. Never stored, so it cannot go stale |
 
 ### Data model
 
@@ -288,47 +286,47 @@ flowchart TD
 
 ## Tech stack
 
-| Layer      | Technology                                                                          |
-| ---------- | ----------------------------------------------------------------------------------- |
-| Language   | TypeScript everywhere (pnpm workspaces monorepo)                                    |
-| Frontend   | React 19, Vite, React Router, TanStack Query, CSS Modules, Socket.IO client         |
-| Backend    | Node 22, Express 5, Socket.IO, zod, pino                                            |
-| Data       | PostgreSQL (Neon) with Prisma, Redis-compatible Key Value (ioredis)                 |
-| Media      | Cloudflare R2 public bucket                                                         |
-| Quality    | Vitest, ESLint, Prettier, Husky and lint-staged, GitHub Actions                     |
-| Deployment | Render web service (API, sockets and static web in one process), Neon, R2           |
+| Layer      | Technology                                                                  |
+| ---------- | --------------------------------------------------------------------------- |
+| Language   | TypeScript everywhere (pnpm workspaces monorepo)                            |
+| Frontend   | React 19, Vite, React Router, TanStack Query, CSS Modules, Socket.IO client |
+| Backend    | Node 22, Express 5, Socket.IO, zod, pino                                    |
+| Data       | PostgreSQL (Neon) with Prisma, Redis-compatible Key Value (ioredis)         |
+| Media      | Cloudflare R2 public bucket                                                 |
+| Quality    | Vitest, ESLint, Prettier, Husky and lint-staged, GitHub Actions             |
+| Deployment | Render web service (API, sockets and static web in one process), Neon, R2   |
 
 ## API overview
 
 REST routes live under `/api/v1`. Unsafe methods need the `x-csrf-protection: 1` header and a matching `Origin`.
 
-| Method and path                              | Auth | Purpose                                          |
-| -------------------------------------------- | ---- | ------------------------------------------------ |
-| `POST /auth/signup` · `login`                | -    | Create an account or sign in (rate limited)      |
-| `POST /auth/refresh` · `logout`              | cookie | Rotate the refresh token or end the session    |
-| `GET /me`                                    | ✔    | Current user                                     |
-| `GET /scenes` · `GET /scenes/:id`            | -    | Window views                                     |
-| `POST /rooms` · `GET /rooms`                 | ✔    | Create (max 5 owned) and list your cottages      |
-| `GET /rooms/:id` · `PATCH /rooms/:id`        | ✔    | Cottage details · owner updates name, view, timer lengths |
-| `POST /rooms/:id/close` · `reopen`           | owner | Close or reopen a cottage                       |
-| `DELETE /rooms/:id`                          | owner | Delete a cottage                                |
-| `DELETE /rooms/:id/members/me`               | ✔    | Leave a cottage                                  |
-| `GET /invites/:code`                         | -    | Door key preview: valid, closed or full          |
-| `POST /invites/:code/accept`                 | ✔    | Join through a door key                          |
-| `GET /health` · `/health/live`               | -    | Readiness (Postgres and Redis) and liveness      |
+| Method and path                       | Auth   | Purpose                                                   |
+| ------------------------------------- | ------ | --------------------------------------------------------- |
+| `POST /auth/signup` · `login`         | -      | Create an account or sign in (rate limited)               |
+| `POST /auth/refresh` · `logout`       | cookie | Rotate the refresh token or end the session               |
+| `GET /me`                             | ✔      | Current user                                              |
+| `GET /scenes` · `GET /scenes/:id`     | -      | Window views                                              |
+| `POST /rooms` · `GET /rooms`          | ✔      | Create (max 5 owned) and list your cottages               |
+| `GET /rooms/:id` · `PATCH /rooms/:id` | ✔      | Cottage details · owner updates name, view, timer lengths |
+| `POST /rooms/:id/close` · `reopen`    | owner  | Close or reopen a cottage                                 |
+| `DELETE /rooms/:id`                   | owner  | Delete a cottage                                          |
+| `DELETE /rooms/:id/members/me`        | ✔      | Leave a cottage                                           |
+| `GET /invites/:code`                  | -      | Door key preview: valid, closed or full                   |
+| `POST /invites/:code/accept`          | ✔      | Join through a door key                                   |
+| `GET /health` · `/health/live`        | -      | Readiness (Postgres and Redis) and liveness               |
 
 Socket.IO events:
 
-| Event                                                                  | Direction        | Purpose                                      |
-| ---------------------------------------------------------------------- | ---------------- | -------------------------------------------- |
-| `time:sync`                                                            | client → server  | Measure the server clock offset              |
-| `room:join` · `room:leave`                                             | client → server  | Enter or leave a cottage (ack with snapshot) |
-| `timer:start` · `pause` · `resume` · `reset` · `skip`                  | client → server  | Host timer controls with `expectedVersion`   |
-| `chat:send`                                                            | client → server  | Send a message                               |
-| `room:snapshot`                                                        | server → client  | Full state after joining                     |
-| `presence:joined` · `presence:left` · `host:changed`                   | server → cottage | Live neighbour list                          |
-| `timer:state` · `chat:message`                                         | server → cottage | Timer changes and new messages               |
-| `room:left` · `room:closed` · `room:deleted`                           | server → client  | Leaving, closing and deletion                |
+| Event                                                 | Direction        | Purpose                                      |
+| ----------------------------------------------------- | ---------------- | -------------------------------------------- |
+| `time:sync`                                           | client → server  | Measure the server clock offset              |
+| `room:join` · `room:leave`                            | client → server  | Enter or leave a cottage (ack with snapshot) |
+| `timer:start` · `pause` · `resume` · `reset` · `skip` | client → server  | Host timer controls with `expectedVersion`   |
+| `chat:send`                                           | client → server  | Send a message                               |
+| `room:snapshot`                                       | server → client  | Full state after joining                     |
+| `presence:joined` · `presence:left` · `host:changed`  | server → cottage | Live neighbour list                          |
+| `timer:state` · `chat:message`                        | server → cottage | Timer changes and new messages               |
+| `room:left` · `room:closed` · `room:deleted`          | server → client  | Leaving, closing and deletion                |
 
 Full details: [REST API](docs/rest-api.md) · [WebSocket events](docs/websocket-events.md).
 
@@ -354,14 +352,14 @@ pnpm dev
 
 ### Environment variables
 
-| Variable                          | Purpose                                                      |
-| --------------------------------- | ------------------------------------------------------------ |
-| `NODE_ENV`, `PORT`                | Runtime mode and listen port                                 |
-| `CLIENT_ORIGIN`                   | Allowed browser origin (CORS, CSRF Origin check, cookies)    |
-| `DATABASE_URL`                    | Postgres connection string                                   |
-| `REDIS_URL`                       | Redis connection string                                      |
-| `JWT_SECRET`, `COOKIE_SECRET`     | Random secrets of at least 32 characters                     |
-| `ASSET_BASE_URL`                  | Base URL of the scene media bucket                           |
+| Variable                      | Purpose                                                   |
+| ----------------------------- | --------------------------------------------------------- |
+| `NODE_ENV`, `PORT`            | Runtime mode and listen port                              |
+| `CLIENT_ORIGIN`               | Allowed browser origin (CORS, CSRF Origin check, cookies) |
+| `DATABASE_URL`                | Postgres connection string                                |
+| `REDIS_URL`                   | Redis connection string                                   |
+| `JWT_SECRET`, `COOKIE_SECRET` | Random secrets of at least 32 characters                  |
+| `ASSET_BASE_URL`              | Base URL of the scene media bucket                        |
 
 Never commit real values. Production setup is in the [deployment runbook](docs/deployment.md).
 
@@ -396,16 +394,16 @@ docs/         requirements, data model, API specs, deployment and ADRs
 
 ## Documentation
 
-| Doc                                          | Contents                                                      |
-| -------------------------------------------- | ------------------------------------------------------------- |
-| [SRS](docs/srs.md)                           | Requirements and current implementation status                |
-| [ADRs](docs/adr/README.md)                   | Architecture decisions with trade-offs                        |
-| [Data model](docs/er-diagram.md)             | Full Prisma-aligned ER diagram                                |
-| [REST API](docs/rest-api.md)                 | Implemented and planned endpoints                             |
-| [WebSocket events](docs/websocket-events.md) | Implemented and planned socket events                         |
-| [Deployment runbook](docs/deployment.md)     | Services, environment variables, operations, troubleshooting  |
-| [UI glossary](docs/glossary.md)              | Cottage, neighbour, door key, window view and tea break       |
-| [Asset licences](LICENSES.md)                | Sources and licences of media, fonts and branding             |
+| Doc                                          | Contents                                                     |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| [SRS](docs/srs.md)                           | Requirements and current implementation status               |
+| [ADRs](docs/adr/README.md)                   | Architecture decisions with trade-offs                       |
+| [Data model](docs/er-diagram.md)             | Full Prisma-aligned ER diagram                               |
+| [REST API](docs/rest-api.md)                 | Implemented and planned endpoints                            |
+| [WebSocket events](docs/websocket-events.md) | Implemented and planned socket events                        |
+| [Deployment runbook](docs/deployment.md)     | Services, environment variables, operations, troubleshooting |
+| [UI glossary](docs/glossary.md)              | Cottage, neighbour, door key, window view and tea break      |
+| [Asset licences](LICENSES.md)                | Sources and licences of media, fonts and branding            |
 
 ## Known limits and roadmap
 
