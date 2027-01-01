@@ -1,9 +1,10 @@
-import { LogOut } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import logoNeko from '../assets/logo-neko.png';
 import { copy } from '../copy';
 import { useAuth, useLogout } from '../features/auth/use-auth';
+import { ChevronDownIcon, CottageIcon, HomeIcon, SignOutIcon, WindowViewsIcon } from './icons';
 import styles from './AppHeader.module.css';
 
 export function AppHeader() {
@@ -11,8 +12,8 @@ export function AppHeader() {
   const logoutMutation = useLogout();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
   const user = auth.data?.user ?? null;
-  const isDashboard = pathname === '/';
   const initial = user?.displayName.trim().charAt(0).toUpperCase() ?? '';
 
   function handleLogout() {
@@ -25,46 +26,66 @@ export function AppHeader() {
 
   return (
     <header className={styles.header}>
-      <div className={styles.inner}>
-        <Link className={styles.brand} to="/">
-          <img className={styles.logo} src={logoNeko} alt={copy.brand.name} />
+      <div className={styles.sidebar}>
+        <Link aria-label={copy.brand.name} className={styles.brand} to="/">
+          <img className={styles.logo} src={logoNeko} alt="" />
+          <span className={styles.wordmark}>{copy.brand.name}</span>
         </Link>
 
         <nav aria-label={copy.navigation.primaryLabel} className={styles.nav}>
           <Link
-            aria-current={isDashboard ? 'page' : undefined}
-            className={isDashboard ? `${styles.navLink} ${styles.active}` : styles.navLink}
+            aria-current={pathname === '/' ? 'page' : undefined}
+            className={pathname === '/' ? `${styles.navLink} ${styles.active}` : styles.navLink}
             to="/"
+            title={copy.navigation.home}
           >
-            {copy.navigation.dashboard}
+            <HomeIcon width={19} height={19} />
+            <span>{copy.navigation.home}</span>
           </Link>
-          <a className={styles.navLink} href="#window-views">
-            {copy.navigation.windowViews}
+          <a className={styles.navLink} href="#cottages" title={copy.navigation.cottages}>
+            <CottageIcon width={19} height={19} />
+            <span>{copy.navigation.cottages}</span>
+          </a>
+          <a className={styles.navLink} href="#window-views" title={copy.navigation.windowViews}>
+            <WindowViewsIcon width={19} height={19} />
+            <span>{copy.navigation.windowViews}</span>
           </a>
         </nav>
 
-        <div className={styles.account}>
-          {user && (
-            <span className={styles.user}>
+        {user && (
+          <div className={styles.account}>
+            <button
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              aria-label={copy.navigation.accountMenu}
+              className={styles.accountTrigger}
+              onClick={() => setMenuOpen((open) => !open)}
+              type="button"
+            >
               <span aria-hidden="true" className={styles.avatar}>
                 {initial}
               </span>
-              <span className={styles.userText}>
-                <span className={styles.userName}>{user.displayName}</span>
-                <span className={styles.userEmail}>{user.email}</span>
-              </span>
-            </span>
-          )}
-          <button
-            className={styles.signOut}
-            disabled={logoutMutation.isPending}
-            onClick={handleLogout}
-            type="button"
-          >
-            <LogOut aria-hidden="true" size={16} />
-            {logoutMutation.isPending ? copy.auth.loggingOut : copy.auth.logoutButton}
-          </button>
-        </div>
+              <ChevronDownIcon className={styles.accountChevron} width={16} height={16} />
+            </button>
+            {menuOpen && (
+              <div className={styles.accountMenu} role="menu">
+                <span className={styles.menuName}>{user.displayName}</span>
+                <span className={styles.menuEmail}>{user.email}</span>
+                <span aria-hidden="true" className={styles.menuDivider} />
+                <button
+                  className={styles.signOut}
+                  disabled={logoutMutation.isPending}
+                  onClick={handleLogout}
+                  role="menuitem"
+                  type="button"
+                >
+                  <SignOutIcon width={16} height={16} />
+                  {logoutMutation.isPending ? copy.auth.loggingOut : copy.auth.logoutButton}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {logoutMutation.isError && (

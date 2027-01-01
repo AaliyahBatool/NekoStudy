@@ -1,0 +1,67 @@
+.decor {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cluster {
+  position: absolute;
+  width: 118px;
+  stroke: var(--palette-sand);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: var(--palette-sage);
+  opacity: 0.76;
+  transform-origin: 10% 90%;
+  animation: leafSway 8.4s ease-in-out infinite alternate;
+}
+.left {
+  left: -13px;
+  bottom: 15px;
+}
+.right {
+  right: -13px;
+  bottom: 7px;
+  transform: scaleX(-1);
+  animation-delay: -3.7s;
+}
+@keyframes leafSway {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+.right {
+  animation-name: leafSwayRight;
+}
+@keyframes leafSwayRight {
+  from {
+    transform: scaleX(-1) rotate(-4deg);
+  }
+  to {
+    transform: scaleX(-1) rotate(4deg);
+  }
+}
+@media (max-width: 700px) {
+  .cluster {
+    width: 84px;
+    opacity: 0.5;
+  }
+  .left {
+    left: -18px;
+    bottom: 7px;
+  }
+  .right {
+    right: -18px;
+    bottom: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cluster {
+    animation: none;
+  }
+}

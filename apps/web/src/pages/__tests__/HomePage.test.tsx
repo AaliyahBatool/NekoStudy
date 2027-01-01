@@ -213,6 +213,7 @@ describe('HomePage', () => {
     expect(screen.getByText('Rainy Library')).toBeTruthy();
     expect(screen.getByText(copy.home.sceneCount(scenes.length))).toBeTruthy();
 
+    fireEvent.click(await screen.findByRole('button', { name: copy.navigation.accountMenu }));
     expect(await screen.findByText(session.user.displayName)).toBeTruthy();
     expect(screen.getByText(session.user.email)).toBeTruthy();
     expect(
@@ -223,7 +224,11 @@ describe('HomePage', () => {
     expect(windowViewsLink.getAttribute('href')).toBe('#window-views');
     expect(document.getElementById('window-views')).toBeTruthy();
 
-    expect(screen.getByRole('heading', { name: copy.home.greeting })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Study' })).toBeTruthy();
+    expect(screen.getByText(copy.home.heroSubtitle)).toBeTruthy();
+    expect(Object.values(copy.home.greetings)).toContain(
+      screen.getByText(/good (morning|afternoon|evening),/i).textContent,
+    );
     expect(
       (await screen.findByRole('link', { name: copy.home.openCottage })).getAttribute('href'),
     ).toBe('/rooms/owned-cottage');
@@ -263,7 +268,8 @@ describe('HomePage', () => {
       </QueryClientProvider>,
     );
 
-    const signOutButton = await screen.findByRole('button', {
+    fireEvent.click(await screen.findByRole('button', { name: copy.navigation.accountMenu }));
+    const signOutButton = await screen.findByRole('menuitem', {
       name: copy.auth.logoutButton,
     });
 

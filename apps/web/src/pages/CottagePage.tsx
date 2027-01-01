@@ -19,6 +19,7 @@ import type { ChatSendResult } from '../components/ChatPanel';
 import { DoorKeyPanel } from '../components/DoorKeyPanel';
 import { TimerPanel } from '../components/TimerPanel';
 import { TimerSettingsPanel } from '../components/TimerSettingsPanel';
+import { LeafDecor } from '../components/LeafDecor';
 import type { TimerAction } from '../components/TimerPanel';
 import { useAuth } from '../features/auth/use-auth';
 import { ApiError, getRoom } from '../lib/api-client';
@@ -388,6 +389,7 @@ export function CottagePage() {
           src={room.scene.assetUrl}
         />
       </div>
+      <LeafDecor />
 
       <header className={styles.topbar}>
         <Link className={styles.backLink} to="/">

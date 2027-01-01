@@ -1,15 +1,14 @@
-import { useId, useState } from 'react';
-import { House, Plus, RotateCw } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { MAX_OWNED_ROOMS } from '@nekostudy/shared';
 
 import { AppHeader } from '../components/AppHeader';
 import { CottageCard } from '../components/CottageCard';
 import { CreateCottageModal } from '../components/CreateCottageModal';
-import { GentleReminder } from '../components/GentleReminder';
 import { Hero } from '../components/Hero';
 import { NoticeBanner } from '../components/NoticeBanner';
 import { SceneCard } from '../components/SceneCard';
+import { CottageIcon, PlusIcon, RetryIcon } from '../components/icons';
 import { copy, text } from '../copy';
 import { useMyCottages } from '../features/rooms/use-my-cottages';
 import { useScenes } from '../features/scenes/use-scenes';
@@ -24,13 +23,24 @@ export function HomePage() {
   const notice = typeof navigationState?.notice === 'string' ? navigationState.notice : null;
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [initialSceneId, setInitialSceneId] = useState<string | undefined>();
+  const [activeCategory, setActiveCategory] = useState<string>(copy.home.allCategories);
+  const [showAllViews, setShowAllViews] = useState(false);
   const limitMessageId = useId();
 
   const scenes = useScenes();
   const { rooms, ownedRooms, joinedRooms, defaultCottage } = useMyCottages();
-
   const limitReached = ownedRooms.length >= MAX_OWNED_ROOMS;
   const canCreate = !limitReached && scenes.isSuccess && scenes.data.length > 0;
+  const categories = useMemo(
+    () =>
+      [...new Set(scenes.data?.map((scene) => scene.category) ?? [])].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [scenes.data],
+  );
+  const filteredScenes = (scenes.data ?? []).filter(
+    (scene) => activeCategory === copy.home.allCategories || scene.category === activeCategory,
+  );
 
   function openCreateModal(sceneId?: string) {
     setInitialSceneId(sceneId);
@@ -40,10 +50,8 @@ export function HomePage() {
   return (
     <div className={styles.page}>
       <AppHeader />
-
-      <main>
+      <main className={styles.main}>
         <Hero cottageId={defaultCottage?.id ?? null} />
-
         <div className={styles.container}>
           {notice && <NoticeBanner message={notice} />}
 
@@ -52,7 +60,6 @@ export function HomePage() {
               {copy.home.loadingRooms}
             </p>
           )}
-
           {rooms.isError && (
             <div className={styles.errorPanel} role="alert">
               <p>{copy.home.roomsError}</p>
@@ -61,21 +68,20 @@ export function HomePage() {
                 onClick={() => void rooms.refetch()}
                 type="button"
               >
-                <RotateCw aria-hidden="true" size={14} />
+                <RetryIcon width={14} height={14} />
                 {copy.home.retry}
               </button>
             </div>
           )}
 
-          <section aria-labelledby="my-cottages-title" className={styles.section}>
+          <section aria-labelledby="my-cottages-title" className={styles.section} id="cottages">
             <div className={styles.sectionHeading}>
-              <div>
-                <p className={styles.eyebrow}>{copy.home.eyebrow.spaces}</p>
+              <div className={styles.titleLine}>
+                <CottageIcon className={styles.headingIcon} width={18} height={18} />
                 <h2 className={styles.sectionTitle} id="my-cottages-title">
                   {copy.home.myRooms}
                 </h2>
               </div>
-
               <div className={styles.createGroup}>
                 <button
                   aria-describedby={limitReached ? limitMessageId : undefined}
@@ -84,7 +90,7 @@ export function HomePage() {
                   onClick={() => openCreateModal()}
                   type="button"
                 >
-                  <Plus aria-hidden="true" size={18} />
+                  <PlusIcon width={16} height={16} />
                   {text.createRoom}
                 </button>
                 {limitReached && (
@@ -102,11 +108,10 @@ export function HomePage() {
                 ))}
               </div>
             )}
-
             {rooms.isSuccess && ownedRooms.length === 0 && (
               <div className={styles.emptyState}>
                 <span aria-hidden="true" className={styles.emptyIcon}>
-                  <House size={20} />
+                  <CottageIcon width={18} height={18} />
                 </span>
                 <div>
                   <p className={styles.emptyTitle}>{copy.home.noRooms}</p>
@@ -117,13 +122,33 @@ export function HomePage() {
           </section>
 
           <section
+            aria-labelledby="joined-cottages-title"
+            className={`${styles.section} ${styles.joinedSection}`}
+          >
+            <div className={styles.joinedHeading}>
+              <h3 className={styles.subsectionTitle} id="joined-cottages-title">
+                {copy.home.joinedRooms}
+              </h3>
+            </div>
+            {rooms.isSuccess && joinedRooms.length > 0 && (
+              <div className={styles.cottageGrid}>
+                {joinedRooms.map((room) => (
+                  <CottageCard key={room.id} room={room} />
+                ))}
+              </div>
+            )}
+            {rooms.isSuccess && joinedRooms.length === 0 && (
+              <p className={styles.joinedEmpty}>{copy.home.noJoinedRooms}</p>
+            )}
+          </section>
+
+          <section
             aria-labelledby="window-views-title"
             className={`${styles.section} ${styles.anchored}`}
             id="window-views"
           >
             <div className={styles.sectionHeading}>
               <div>
-                <p className={styles.eyebrow}>{copy.home.eyebrow.setMood}</p>
                 <h2 className={styles.sectionTitle} id="window-views-title">
                   {copy.home.chooseScene}
                 </h2>
@@ -136,6 +161,41 @@ export function HomePage() {
               )}
             </div>
 
+            {scenes.isSuccess && scenes.data.length > 0 && (
+              <div className={styles.filterRow}>
+                <div aria-label={copy.home.filterViews} className={styles.filters} role="group">
+                  {[copy.home.allCategories, ...categories].map((category) => (
+                    <button
+                      aria-pressed={activeCategory === category}
+                      className={
+                        activeCategory === category
+                          ? `${styles.filterChip} ${styles.filterActive}`
+                          : styles.filterChip
+                      }
+                      key={category}
+                      onClick={() => {
+                        setActiveCategory(category);
+                        setShowAllViews(false);
+                      }}
+                      type="button"
+                    >
+                      {category === copy.home.allCategories ? copy.home.allCategories : category}
+                    </button>
+                  ))}
+                </div>
+                {filteredScenes.length > 4 && (
+                  <button
+                    aria-expanded={showAllViews}
+                    className={styles.viewAll}
+                    onClick={() => setShowAllViews((shown) => !shown)}
+                    type="button"
+                  >
+                    {showAllViews ? copy.home.viewFewer : copy.home.viewAll}
+                  </button>
+                )}
+              </div>
+            )}
+
             {scenes.isPending && (
               <div aria-live="polite" className={styles.sceneGrid}>
                 {SKELETON_CARDS.map((index) => (
@@ -143,7 +203,6 @@ export function HomePage() {
                 ))}
               </div>
             )}
-
             {scenes.isError && (
               <div className={styles.errorPanel} role="alert">
                 <p>{copy.home.sceneError}</p>
@@ -152,49 +211,26 @@ export function HomePage() {
                   onClick={() => void scenes.refetch()}
                   type="button"
                 >
-                  <RotateCw aria-hidden="true" size={14} />
+                  <RetryIcon width={14} height={14} />
                   {copy.home.retry}
                 </button>
               </div>
             )}
-
             {scenes.isSuccess && scenes.data.length === 0 && (
               <div className={styles.emptyState}>
                 <p className={styles.emptyTitle}>{copy.home.emptyScenes}</p>
               </div>
             )}
-
             {scenes.isSuccess && scenes.data.length > 0 && (
-              <div className={styles.sceneGrid}>
-                {scenes.data.map((scene) => (
+              <div
+                className={`${styles.sceneGrid} ${showAllViews ? '' : styles.sceneGridCollapsed}`}
+              >
+                {filteredScenes.map((scene) => (
                   <SceneCard key={scene.id} onSelect={openCreateModal} scene={scene} />
                 ))}
               </div>
             )}
           </section>
-
-          <div className={styles.twoColumn}>
-            <section aria-labelledby="joined-cottages-title" className={styles.joinedPanel}>
-              <p className={styles.eyebrow}>{copy.home.eyebrow.together}</p>
-              <h2 className={styles.sectionTitle} id="joined-cottages-title">
-                {copy.home.joinedRooms}
-              </h2>
-
-              {rooms.isSuccess && joinedRooms.length > 0 && (
-                <div className={styles.joinedList}>
-                  {joinedRooms.map((room) => (
-                    <CottageCard key={room.id} room={room} />
-                  ))}
-                </div>
-              )}
-
-              {rooms.isSuccess && joinedRooms.length === 0 && (
-                <p className={styles.joinedEmpty}>{copy.home.noJoinedRooms}</p>
-              )}
-            </section>
-
-            <GentleReminder />
-          </div>
         </div>
       </main>
 
