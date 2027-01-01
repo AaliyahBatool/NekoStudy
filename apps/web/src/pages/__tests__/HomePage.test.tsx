@@ -328,7 +328,7 @@ describe('HomePage', () => {
     const ownedHeading = await screen.findByRole('heading', {
       name: copy.home.myRooms,
     });
-    const joinedHeading = screen.getByRole('heading', {
+    const joinedHeading = await screen.findByRole('heading', {
       name: copy.home.joinedRooms,
     });
     const ownedSection = ownedHeading.closest('section');

@@ -8,7 +8,7 @@ import { CreateCottageModal } from '../components/CreateCottageModal';
 import { Hero } from '../components/Hero';
 import { NoticeBanner } from '../components/NoticeBanner';
 import { SceneCard } from '../components/SceneCard';
-import { CottageIcon, PlusIcon, RetryIcon } from '../components/icons';
+import { CottageIcon, PlusIcon, RetryIcon, WindowViewsIcon } from '../components/icons';
 import { copy, text } from '../copy';
 import { useMyCottages } from '../features/rooms/use-my-cottages';
 import { useScenes } from '../features/scenes/use-scenes';
@@ -31,13 +31,19 @@ export function HomePage() {
   const { rooms, ownedRooms, joinedRooms, defaultCottage } = useMyCottages();
   const limitReached = ownedRooms.length >= MAX_OWNED_ROOMS;
   const canCreate = !limitReached && scenes.isSuccess && scenes.data.length > 0;
-  const categories = useMemo(
-    () =>
-      [...new Set(scenes.data?.map((scene) => scene.category) ?? [])].sort((a, b) =>
-        a.localeCompare(b),
-      ),
-    [scenes.data],
-  );
+  const categories = useMemo(() => {
+    const preferredOrder = copy.home.categoryOrder;
+
+    return [...new Set(scenes.data?.map((scene) => scene.category) ?? [])].sort((a, b) => {
+      const aIndex = preferredOrder.indexOf(a as (typeof preferredOrder)[number]);
+      const bIndex = preferredOrder.indexOf(b as (typeof preferredOrder)[number]);
+
+      if (aIndex === -1 && bIndex === -1) return a.localeCompare(b);
+      if (aIndex === -1) return 1;
+      if (bIndex === -1) return -1;
+      return aIndex - bIndex;
+    });
+  }, [scenes.data]);
   const filteredScenes = (scenes.data ?? []).filter(
     (scene) => activeCategory === copy.home.allCategories || scene.category === activeCategory,
   );
@@ -74,7 +80,11 @@ export function HomePage() {
             </div>
           )}
 
-          <section aria-labelledby="my-cottages-title" className={styles.section} id="cottages">
+          <section
+            aria-labelledby="my-cottages-title"
+            className={`${styles.section} ${styles.cottageSection}`}
+            id="cottages"
+          >
             <div className={styles.sectionHeading}>
               <div className={styles.titleLine}>
                 <CottageIcon className={styles.headingIcon} width={18} height={18} />
@@ -121,26 +131,28 @@ export function HomePage() {
             )}
           </section>
 
-          <section
-            aria-labelledby="joined-cottages-title"
-            className={`${styles.section} ${styles.joinedSection}`}
-          >
-            <div className={styles.joinedHeading}>
-              <h3 className={styles.subsectionTitle} id="joined-cottages-title">
-                {copy.home.joinedRooms}
-              </h3>
-            </div>
-            {rooms.isSuccess && joinedRooms.length > 0 && (
+          {rooms.isSuccess && joinedRooms.length > 0 && (
+            <section
+              aria-labelledby="joined-cottages-title"
+              className={`${styles.section} ${styles.joinedSection}`}
+            >
+              <div className={styles.joinedHeading}>
+                <h3 className={styles.subsectionTitle} id="joined-cottages-title">
+                  {copy.home.joinedRooms}
+                </h3>
+              </div>
               <div className={styles.cottageGrid}>
                 {joinedRooms.map((room) => (
                   <CottageCard key={room.id} room={room} />
                 ))}
               </div>
-            )}
-            {rooms.isSuccess && joinedRooms.length === 0 && (
-              <p className={styles.joinedEmpty}>{copy.home.noJoinedRooms}</p>
-            )}
-          </section>
+            </section>
+          )}
+          {rooms.isSuccess && joinedRooms.length === 0 && (
+            <p aria-live="polite" className={styles.visuallyHidden} role="status">
+              {copy.home.noJoinedRooms}
+            </p>
+          )}
 
           <section
             aria-labelledby="window-views-title"
@@ -148,14 +160,14 @@ export function HomePage() {
             id="window-views"
           >
             <div className={styles.sectionHeading}>
-              <div>
+              <div className={styles.titleLine}>
+                <WindowViewsIcon className={styles.headingIcon} width={18} height={18} />
                 <h2 className={styles.sectionTitle} id="window-views-title">
                   {copy.home.chooseScene}
                 </h2>
-                <p className={styles.sectionSubtitle}>{copy.home.chooseSceneDescription}</p>
               </div>
               {scenes.isSuccess && (
-                <span className={styles.sceneCount}>
+                <span className={styles.visuallyHidden}>
                   {copy.home.sceneCount(scenes.data.length)}
                 </span>
               )}

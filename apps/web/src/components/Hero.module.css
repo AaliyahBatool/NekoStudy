@@ -1,9 +1,10 @@
 .hero {
   position: relative;
+  z-index: 2;
   display: flex;
+  height: 360px;
   min-height: 360px;
   align-items: center;
-  overflow: hidden;
   isolation: isolate;
   background: var(--palette-forest);
 }
@@ -28,7 +29,7 @@
     linear-gradient(
       180deg,
       var(--color-hero-fade-clear) 0%,
-      var(--color-hero-fade-clear) 48%,
+      var(--color-hero-fade-clear) 68%,
       var(--color-background) 100%
     ),
     linear-gradient(
@@ -42,25 +43,26 @@
 .cornerCat {
   position: absolute;
   z-index: 1;
-  right: 18px;
-  bottom: 12px;
-  width: 104px;
-  height: 150px;
-  object-fit: cover;
-  border: 4px solid var(--palette-cream);
-  border-radius: 12px;
-  box-shadow: 0 8px 20px var(--shadow-card);
+  right: -4px;
+  bottom: -380px;
+  width: 130px;
+  height: 140px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  pointer-events: none;
 }
 
 .content {
+  position: relative;
   display: flex;
   width: min(100% - 64px, 1180px);
-  min-height: inherit;
+  height: 100%;
+  min-height: 0;
   align-items: center;
   justify-content: space-between;
   gap: 28px;
   margin: 0 auto;
-  padding: 68px 0 80px;
+  padding: 0;
 }
 
 .intro {
@@ -110,8 +112,10 @@
 }
 
 .calendar {
-  position: relative;
+  position: absolute;
   z-index: 2;
+  top: 202px;
+  right: -42px;
   width: 250px;
   flex: none;
   padding: 17px 18px 15px;
@@ -199,11 +203,11 @@
     display: none;
   }
   .hero {
+    height: 300px;
     min-height: 300px;
   }
   .content {
     width: min(100% - 40px, 1180px);
-    padding: 61px 0 74px;
   }
   .intro {
     padding-top: 0;

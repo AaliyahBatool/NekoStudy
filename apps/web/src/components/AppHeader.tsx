@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-import logoNeko from '../assets/logo-neko.png';
+import nekoAvatar from '../assets/neko-avatar.png';
 import catBooks from '../assets/art/cat-books.png.png';
 import { copy } from '../copy';
 import { useAuth, useLogout } from '../features/auth/use-auth';
@@ -29,7 +29,7 @@ export function AppHeader() {
     <header className={styles.header}>
       <div className={styles.sidebar}>
         <Link aria-label={copy.brand.name} className={styles.brand} to="/">
-          <img className={styles.logo} src={logoNeko} alt="" />
+          <img className={styles.logo} src={nekoAvatar} alt="" />
           <span className={styles.wordmark}>{copy.brand.name}</span>
         </Link>
 

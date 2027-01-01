@@ -124,6 +124,7 @@ export const copy = {
     previousMonth: 'Previous month',
     nextMonth: 'Next month',
     allCategories: 'All',
+    categoryOrder: ['Nature', 'Indoor', 'Rainy', 'Ocean'],
     filterViews: 'Filter window views',
     viewAll: 'View all',
     viewFewer: 'View fewer',
