@@ -389,7 +389,7 @@ export function CottagePage() {
           src={room.scene.assetUrl}
         />
       </div>
-      <LeafDecor />
+      <LeafDecor variant="cottage" />
 
       <header className={styles.topbar}>
         <Link className={styles.backLink} to="/">

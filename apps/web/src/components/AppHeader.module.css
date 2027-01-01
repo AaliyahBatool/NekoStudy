@@ -67,6 +67,15 @@
     color var(--motion-fast) ease;
 }
 
+.sidebarArtwork {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  margin-top: auto;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
 .navLink:hover {
   background: var(--color-hero-pill-bg);
   color: var(--palette-cream);
@@ -198,6 +207,9 @@
   }
   .brand {
     padding: 0;
+  }
+  .sidebarArtwork {
+    display: none;
   }
   .wordmark,
   .navLink span {

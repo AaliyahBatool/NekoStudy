@@ -5,63 +5,113 @@
   overflow: hidden;
   pointer-events: none;
 }
-.cluster {
+.vine {
   position: absolute;
-  width: 118px;
-  stroke: var(--palette-sand);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  fill: var(--palette-sage);
-  opacity: 0.76;
-  transform-origin: 10% 90%;
-  animation: leafSway 8.4s ease-in-out infinite alternate;
+  width: clamp(150px, 19vw, 270px);
+  height: auto;
+  opacity: 0.82;
+  transform-origin: 8% 8%;
+  animation: vineSway 9.2s ease-in-out infinite alternate;
 }
 .left {
-  left: -13px;
-  bottom: 15px;
+  top: -12px;
+  left: -12px;
 }
 .right {
-  right: -13px;
-  bottom: 7px;
+  top: -12px;
+  right: -12px;
   transform: scaleX(-1);
-  animation-delay: -3.7s;
+  animation-name: vineSwayRight;
+  animation-delay: -3.6s;
 }
-@keyframes leafSway {
+.driftingLeaves {
+  position: absolute;
+  inset: 0;
+}
+.driftingLeaf {
+  position: absolute;
+  width: 40px;
+  height: 56px;
+  object-fit: contain;
+  opacity: 0.54;
+  animation: leafDrift 23s ease-in-out infinite;
+}
+.leaf1 {
+  top: -4%;
+  left: 18%;
+  animation-delay: -4s;
+}
+.leaf2 {
+  top: -8%;
+  left: 47%;
+  width: 34px;
+  animation-duration: 27s;
+  animation-delay: -17s;
+}
+.leaf3 {
+  top: -2%;
+  right: 29%;
+  width: 32px;
+  animation-duration: 20s;
+  animation-delay: -10s;
+}
+.leaf4 {
+  top: -9%;
+  right: 12%;
+  width: 36px;
+  animation-duration: 25s;
+  animation-delay: -21s;
+}
+@keyframes vineSway {
   from {
-    transform: rotate(-4deg);
+    transform: rotate(-3deg);
   }
   to {
-    transform: rotate(4deg);
+    transform: rotate(3deg);
   }
 }
-.right {
-  animation-name: leafSwayRight;
-}
-@keyframes leafSwayRight {
+@keyframes vineSwayRight {
   from {
-    transform: scaleX(-1) rotate(-4deg);
+    transform: scaleX(-1) rotate(-3deg);
   }
   to {
-    transform: scaleX(-1) rotate(4deg);
+    transform: scaleX(-1) rotate(3deg);
+  }
+}
+@keyframes leafDrift {
+  0% {
+    transform: translateY(0) rotate(-3deg);
+    opacity: 0;
+  }
+  12%,
+  82% {
+    opacity: 0.54;
+  }
+  100% {
+    transform: translateY(78vh) rotate(18deg);
+    opacity: 0;
   }
 }
 @media (max-width: 700px) {
-  .cluster {
-    width: 84px;
-    opacity: 0.5;
+  .vine {
+    width: 110px;
+    opacity: 0.58;
   }
   .left {
-    left: -18px;
-    bottom: 7px;
+    top: -6px;
+    left: -12px;
   }
   .right {
-    right: -18px;
-    bottom: 0;
+    top: -6px;
+    right: -12px;
+  }
+  .driftingLeaves {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cluster {
+  .vine,
+  .driftingLeaf {
     animation: none;
   }
 }

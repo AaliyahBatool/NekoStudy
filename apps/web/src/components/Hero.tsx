@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import heroBg from '../assets/hero-bg.jpg';
+import catCorner from '../assets/art/cat-corner.png.png';
 import { copy } from '../copy';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../features/auth/use-auth';
@@ -44,6 +45,7 @@ export function Hero({ cottageId }: { cottageId: string | null }) {
       <img className={styles.image} src={heroBg} alt="" />
       <div aria-hidden="true" className={styles.scrim} />
       <LeafDecor />
+      <img aria-hidden="true" className={styles.cornerCat} src={catCorner} alt="" />
       <div className={styles.content}>
         <div className={styles.intro}>
           <p className={styles.greeting}>{greetingForHour(now.getHours())}</p>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import logoNeko from '../assets/logo-neko.png';
+import catBooks from '../assets/art/cat-books.png.png';
 import { copy } from '../copy';
 import { useAuth, useLogout } from '../features/auth/use-auth';
 import { ChevronDownIcon, CottageIcon, HomeIcon, SignOutIcon, WindowViewsIcon } from './icons';
@@ -51,6 +52,8 @@ export function AppHeader() {
             <span>{copy.navigation.windowViews}</span>
           </a>
         </nav>
+
+        <img aria-hidden="true" className={styles.sidebarArtwork} src={catBooks} alt="" />
 
         {user && (
           <div className={styles.account}>
