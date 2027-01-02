@@ -54,6 +54,7 @@ export interface AcceptedInvite {
 export interface CottageRoom {
   id: string;
   name: string;
+  ownerName: string;
   isOwner: boolean;
   memberCount: number;
   closedAt: string | null;

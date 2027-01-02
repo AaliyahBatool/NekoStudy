@@ -23,6 +23,7 @@ interface CottageFixture {
   room: {
     id: string;
     name: string;
+    ownerName: string;
     isOwner: boolean;
     memberCount: number;
     closedAt: string | null;
@@ -53,6 +54,7 @@ function createFixture(
   const room = {
     id: roomId,
     name,
+    ownerName: 'Mina',
     isOwner: true,
     memberCount: 2,
     closedAt: null,
@@ -288,19 +290,29 @@ afterEach(() => {
 });
 
 describe('CottagePage', () => {
-  it('shows door-key controls only to the cottage owner', async () => {
+  it('uses the owner name for a joined cottage heading', async () => {
     const fixture = createFixture();
     fixture.room.isOwner = false;
     renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
 
-    expect(await screen.findByRole('heading', { name: fixture.room.name })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: copy.room.ownedBy(fixture.room.ownerName) }),
+    ).toBeTruthy();
     expect(screen.queryByLabelText(copy.home.doorKeyUrl)).toBeNull();
+  });
+
+  it('keeps the chosen cottage name for its owner', async () => {
+    const fixture = createFixture();
+    renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
+
+    expect(await screen.findByRole('heading', { name: fixture.room.name })).toBeTruthy();
   });
 
   it('shows the permanent door key to the owner', async () => {
     const fixture = createFixture();
     renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
 
+    fireEvent.click(await screen.findByRole('button', { name: copy.cottage.inviteButton }));
     expect(await screen.findByLabelText(copy.home.doorKeyUrl)).toBeTruthy();
     expect(screen.getByText(copy.home.doorKeyOpen)).toBeTruthy();
   });
@@ -719,6 +731,7 @@ describe('CottagePage', () => {
     const fixture = createFixture();
     const { fetchMock } = renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id);
 
+    fireEvent.click(await screen.findByRole('button', { name: copy.cottage.settingsButton }));
     const focusInput = await screen.findByRole('spinbutton', { name: copy.timerSettings.focus });
     const shortBreakInput = screen.getByRole('spinbutton', {
       name: copy.timerSettings.shortBreak,
@@ -747,7 +760,8 @@ describe('CottagePage', () => {
     fixture.room.isOwner = false;
     renderCottagePage({ [fixture.room.id]: fixture }, fixture.room.id, 'user-2');
 
-    await screen.findByRole('heading', { name: fixture.room.name });
+    await screen.findByRole('heading', { name: copy.room.ownedBy(fixture.room.ownerName) });
+    fireEvent.click(screen.getByRole('button', { name: copy.cottage.settingsButton }));
     expect(screen.queryByRole('heading', { name: copy.timerSettings.title })).toBeNull();
   });
 

@@ -1,15 +1,14 @@
 .panel {
   display: grid;
   justify-items: center;
-  gap: var(--space-2);
-  padding: var(--space-5);
-  border: 1px solid var(--color-room-glass-border);
-  border-radius: var(--radius-xl);
-  background: var(--color-room-glass);
-  box-shadow: var(--shadow-room-card);
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--color-room-text);
   text-align: center;
-  backdrop-filter: blur(18px);
 }
 
 .eyebrow {
@@ -25,11 +24,27 @@
 .countdown {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: clamp(3rem, 8vw, 5rem);
+  font-size: clamp(2.25rem, 4vw, 2.75rem);
   font-variant-numeric: tabular-nums;
   font-weight: 400;
   letter-spacing: 0.02em;
   line-height: 1;
+}
+
+.progress {
+  width: 100%;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: rgb(87 99 56 / 20%);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+  transition: width 250ms linear;
 }
 
 .round,
@@ -45,19 +60,22 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
+  gap: var(--space-1);
+  margin-top: var(--space-1);
 }
 
 .controls button {
-  min-height: var(--control-height);
-  padding: var(--space-2) var(--space-4);
+  display: inline-flex;
+  min-height: 1.75rem;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-room-glass-border);
   border-radius: var(--radius-button);
   background: var(--color-room-glass-strong);
   color: var(--color-room-text);
   font: inherit;
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-meta);
   font-weight: 600;
   cursor: pointer;
 }

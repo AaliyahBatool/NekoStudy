@@ -1,0 +1,213 @@
+.decor {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.decor img {
+  position: absolute;
+  height: auto;
+  object-fit: contain;
+  transform-origin: 12% 88%;
+  animation: sway 8s ease-in-out infinite alternate;
+}
+
+.vine {
+  bottom: -1.5rem;
+  left: -2.5rem;
+  width: clamp(9rem, 16vw, 15rem);
+  animation-delay: -2.8s !important;
+}
+
+.stem {
+  top: 8%;
+  right: 3%;
+  width: clamp(5rem, 8vw, 8rem);
+  transform-origin: 15% 90%;
+  animation-delay: -5.5s !important;
+}
+
+.heartVine {
+  right: 12%;
+  bottom: -1.25rem;
+  width: clamp(4.5rem, 7vw, 6.5rem);
+  transform-origin: 12% 10%;
+  animation-delay: -1s !important;
+}
+
+.home {
+  z-index: 4;
+  inset: 1rem 1.5rem;
+  overflow: visible;
+}
+
+.home {
+  z-index: 4;
+  inset: 1rem 1.5rem;
+  overflow: visible;
+}
+
+.home .vine {
+  top: -0.75rem;
+  left: -2rem;
+  bottom: auto;
+  width: clamp(5rem, 8vw, 7.5rem);
+  transform-origin: center;
+  transform: scaleY(-1) rotate(45deg);
+  animation-name: swayHomeLeft;
+}
+
+.home .stem {
+  top: auto;
+  right: -2rem;
+  bottom: -0.75rem;
+  width: clamp(5rem, 8vw, 7.5rem);
+  transform-origin: center;
+  transform: rotate(-45deg);
+  animation-name: swayHomeRight;
+}
+
+@keyframes swayHomeLeft {
+  from {
+    transform: scaleY(-1) rotate(42deg);
+  }
+
+  to {
+    transform: scaleY(-1) rotate(48deg);
+  }
+}
+
+@keyframes swayHomeRight {
+  from {
+    transform: rotate(-48deg);
+  }
+
+  to {
+    transform: rotate(-42deg);
+  }
+}
+
+@keyframes swayLeft {
+  from {
+    transform: rotate(-4deg);
+  }
+
+  to {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes swayRight {
+  from {
+    transform: rotate(176deg);
+  }
+
+  to {
+    transform: rotate(184deg);
+  }
+}
+
+.drift {
+  position: absolute;
+  top: -2rem;
+  width: 1.15rem;
+  height: 1.75rem;
+  opacity: 0.56;
+  background: url('../assets/art/leaf-1.png') center / contain no-repeat;
+  animation: drift 24s linear infinite;
+}
+
+.driftOne {
+  left: 26%;
+  animation-delay: -6s;
+}
+
+.driftTwo {
+  left: 51%;
+  animation-delay: -17s;
+  animation-duration: 21s;
+}
+
+.driftThree {
+  left: 72%;
+  animation-delay: -10s;
+  animation-duration: 28s;
+}
+
+.driftFour {
+  left: 87%;
+  animation-delay: -22s;
+  animation-duration: 19s;
+}
+
+@keyframes sway {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes drift {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -2rem, 0) rotate(-9deg);
+  }
+  12% {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(2rem, 110vh, 0) rotate(24deg);
+  }
+}
+
+.cottage {
+  position: fixed;
+  z-index: -1;
+}
+
+@media (max-width: 699px) {
+  .decor img {
+    opacity: 0.66;
+    transform: scale(0.72);
+  }
+
+  .home {
+    inset: 0;
+  }
+
+  .home .vine {
+    top: -0.5rem;
+    left: -0.5rem;
+    width: 3.5rem;
+  }
+
+  .home .stem {
+    right: -0.5rem;
+    bottom: -0.5rem;
+    width: 3.5rem;
+  }
+
+  .drift {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decor img,
+  .drift {
+    animation: none;
+  }
+
+  .home .vine {
+    transform: scaleY(-1) rotate(45deg);
+  }
+
+  .home .stem {
+    transform: rotate(-45deg);
+  }
+}

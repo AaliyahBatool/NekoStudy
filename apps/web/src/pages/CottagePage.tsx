@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, LoaderCircle, MapPin } from 'lucide-react';
+import {
+  ArrowLeft,
+  Clock3,
+  KeyRound,
+  LoaderCircle,
+  Maximize2,
+  MessageCircle,
+  Minimize2,
+  Settings2,
+  Users,
+} from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 
@@ -15,11 +25,17 @@ import type {
 import { copy } from '../copy';
 import { CottageActions } from '../components/CottageActions';
 import { ChatPanel } from '../components/ChatPanel';
+import {
+  CottagePanel,
+  type CottagePanelId,
+  type CottagePanelState,
+} from '../components/CottagePanel';
 import type { ChatSendResult } from '../components/ChatPanel';
 import { DoorKeyPanel } from '../components/DoorKeyPanel';
 import { TimerPanel } from '../components/TimerPanel';
 import { TimerSettingsPanel } from '../components/TimerSettingsPanel';
 import type { TimerAction } from '../components/TimerPanel';
+import { useTimer } from '../features/rooms/use-timer';
 import { useAuth } from '../features/auth/use-auth';
 import { ApiError, getRoom } from '../lib/api-client';
 import styles from './CottagePage.module.css';
@@ -28,6 +44,69 @@ type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'error';
 
 type TimerActionAck = (error: Error | null, response?: SocketAck<{ timer: TimerState }>) => void;
 type TimedSocket = ReturnType<Socket<ServerToClientEvents, ClientToServerEvents>['timeout']>;
+type Popover = 'invite' | 'settings' | null;
+
+const PANEL_STORAGE_KEY = 'nekostudy:cottage-panel-state';
+const DEFAULT_PANEL_STATES: Record<CottagePanelId, CottagePanelState> = {
+  neighbours: 'open',
+  timer: 'open',
+  chat: 'open',
+};
+
+function readPanelStates(): Record<CottagePanelId, CottagePanelState> {
+  try {
+    const stored = window.localStorage.getItem(PANEL_STORAGE_KEY);
+    if (!stored) return DEFAULT_PANEL_STATES;
+
+    const parsed: unknown = JSON.parse(stored);
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_PANEL_STATES;
+
+    const value = parsed as Partial<Record<CottagePanelId, unknown>>;
+    const isPanelState = (state: unknown): state is CottagePanelState =>
+      state === 'open' || state === 'collapsed' || state === 'closed';
+
+    return {
+      neighbours: isPanelState(value.neighbours) ? value.neighbours : 'open',
+      timer: isPanelState(value.timer) ? value.timer : 'open',
+      chat: isPanelState(value.chat) ? value.chat : 'open',
+    };
+  } catch {
+    return DEFAULT_PANEL_STATES;
+  }
+}
+
+function formatRemainingTime(remainingMs: number): string {
+  const totalSeconds = Math.ceil(remainingMs / 1_000);
+  return `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
+}
+
+function timerModeLabel(mode: TimerState['mode']): string {
+  if (mode === 'focus') return copy.timer.focus;
+  if (mode === 'short_break') return copy.timer.shortBreak;
+  if (mode === 'long_break') return copy.timer.longBreak;
+  return copy.timer.ready;
+}
+
+function MobileTimerChip({
+  timer,
+  serverOffsetMs,
+  onClick,
+}: {
+  timer: TimerState;
+  serverOffsetMs: number;
+  onClick: () => void;
+}) {
+  const { remainingMs, mode } = useTimer(timer, serverOffsetMs);
+  const label = timerModeLabel(mode);
+
+  return (
+    <button className={styles.timerChip} onClick={onClick} type="button">
+      <Clock3 aria-hidden="true" size={14} />
+      <span>{label}</span>
+      <span className={styles.timerChipTime}>{formatRemainingTime(remainingMs)}</span>
+    </button>
+  );
+}
 
 function emitTimerAction(
   socket: TimedSocket,
@@ -69,6 +148,12 @@ export function CottagePage() {
   const [timerNotice, setTimerNotice] = useState<string | null>(null);
   const [socketError, setSocketError] = useState<string | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
+  const [popover, setPopover] = useState<Popover>(null);
+  const [panelStates, setPanelStates] = useState(readPanelStates);
+  const [mobileOpenPanel, setMobileOpenPanel] = useState<CottagePanelId | null>(null);
+  const [isMobileLayout, setIsMobileLayout] = useState(false);
+  const [fullscreenSupported, setFullscreenSupported] = useState(false);
+  const [fullscreenActive, setFullscreenActive] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(
     () =>
       typeof window !== 'undefined' &&
@@ -166,6 +251,31 @@ export function CottagePage() {
     mediaQuery.addEventListener?.('change', updatePreference);
 
     return () => mediaQuery.removeEventListener?.('change', updatePreference);
+  }, []);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia?.('(max-width: 699px)');
+    if (!mediaQuery) return;
+
+    const updateLayout = () => setIsMobileLayout(mediaQuery.matches);
+    updateLayout();
+    mediaQuery.addEventListener?.('change', updateLayout);
+    return () => mediaQuery.removeEventListener?.('change', updateLayout);
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(PANEL_STORAGE_KEY, JSON.stringify(panelStates));
+    } catch {
+      // The page remains usable when browser storage is blocked or unavailable.
+    }
+  }, [panelStates]);
+
+  useEffect(() => {
+    setFullscreenSupported(document.fullscreenEnabled);
+    const updateFullscreen = () => setFullscreenActive(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
   }, []);
 
   useEffect(() => {
@@ -323,6 +433,48 @@ export function CottagePage() {
     [],
   );
 
+  const closePanel = (panelId: CottagePanelId) => {
+    setPanelStates((current) => ({ ...current, [panelId]: 'closed' }));
+    setMobileOpenPanel((current) => (current === panelId ? null : current));
+  };
+
+  const collapsePanel = (panelId: CottagePanelId) => {
+    setPanelStates((current) => ({
+      ...current,
+      [panelId]: current[panelId] === 'collapsed' ? 'open' : 'collapsed',
+    }));
+  };
+
+  const toggleDockPanel = (panelId: CottagePanelId) => {
+    if (isMobileLayout) {
+      if (mobileOpenPanel === panelId) {
+        setMobileOpenPanel(null);
+        setPanelStates((current) => ({ ...current, [panelId]: 'closed' }));
+      } else {
+        setMobileOpenPanel(panelId);
+        setPanelStates((current) => ({ ...current, [panelId]: 'open' }));
+      }
+      return;
+    }
+
+    setPanelStates((current) => ({
+      ...current,
+      [panelId]: current[panelId] === 'open' ? 'closed' : 'open',
+    }));
+  };
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Fullscreen may be denied by the browser or embedding page.
+    }
+  };
+
   if (roomQuery.isPending) {
     return (
       <main className={styles.statePage}>
@@ -348,15 +500,16 @@ export function CottagePage() {
   }
 
   const { room } = roomQuery.data;
+  const cottageTitle = room.isOwner ? room.name : copy.room.ownedBy(room.ownerName);
   if (room.closedAt && !room.isOwner) {
     return (
-      <main className={styles.statePage}>
+      <main className={styles.closedStatePage}>
         <div aria-hidden="true" className={styles.scene}>
           <img alt="" className={styles.sceneMedia} src={room.scene.thumbnailUrl} />
         </div>
 
         <section className={styles.closedCard} aria-labelledby="closed-cottage-title">
-          <p className={styles.closedEyebrow}>{room.name}</p>
+          <p className={styles.closedEyebrow}>{cottageTitle}</p>
           <h1 className={styles.closedTitle} id="closed-cottage-title">
             {copy.home.closedCottageTitle}
           </h1>
@@ -374,6 +527,9 @@ export function CottagePage() {
     ? `${snapshot.members.length} here · ${neighbourCount(room.memberCount)}`
     : neighbourCount(room.memberCount);
   const isClosed = Boolean(room.closedAt);
+  const neighbourPanelTitle = copy.cottage.neighboursHeading(
+    snapshot?.members.length ?? room.memberCount,
+  );
 
   return (
     <main className={styles.page}>
@@ -388,105 +544,254 @@ export function CottagePage() {
           src={room.scene.assetUrl}
         />
       </div>
+      <div aria-hidden="true" className={styles.vignette} />
 
-      <header className={styles.topbar}>
-        <Link className={styles.backLink} to="/">
-          <ArrowLeft aria-hidden="true" size={16} />
-          {copy.brand.name}
-        </Link>
-        <p className={styles.viewTag}>
-          <MapPin aria-hidden="true" size={14} />
-          <span className={styles.viewName}>{room.scene.name}</span>
-        </p>
-      </header>
-
-      <div className={styles.stage}>
-        <section className={styles.intro} aria-labelledby="cottage-title">
-          <p className={styles.eyebrow}>{copy.room.eyebrow}</p>
+      <header
+        className={styles.topbar}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setPopover(null);
+        }}
+      >
+        <div className={styles.topbarTitle}>
+          <Link aria-label={copy.cottage.back} className={styles.backLink} to="/">
+            <ArrowLeft aria-hidden="true" size={17} />
+          </Link>
           <h1 className={styles.title} id="cottage-title">
-            {room.name}
+            {cottageTitle}
           </h1>
-          <p className={styles.memberCount}>{memberCount}</p>
+        </div>
 
-          {isClosed && <p className={styles.closedBadge}>{copy.home.closedCottageBadge}</p>}
+        <div className={styles.toolbar}>
+          {room.isOwner && room.inviteUrl && (
+            <button
+              aria-expanded={popover === 'invite'}
+              aria-haspopup="dialog"
+              aria-label={copy.cottage.inviteButton}
+              className={styles.toolbarButton}
+              onClick={() => setPopover((current) => (current === 'invite' ? null : 'invite'))}
+              type="button"
+            >
+              <KeyRound aria-hidden="true" size={16} />
+              <span>{copy.cottage.inviteButton}</span>
+            </button>
+          )}
+          <button
+            aria-expanded={popover === 'settings'}
+            aria-haspopup="dialog"
+            aria-label={copy.cottage.settingsButton}
+            className={styles.iconButton}
+            onClick={() => setPopover((current) => (current === 'settings' ? null : 'settings'))}
+            type="button"
+          >
+            <Settings2 aria-hidden="true" size={18} />
+          </button>
 
-          {!isClosed && connectionStatus === 'connecting' && (
-            <p className={styles.status} role="status">
-              {copy.room.connecting}
-            </p>
-          )}
-          {!isClosed && connectionStatus === 'reconnecting' && (
-            <p className={styles.status} role="status">
-              {copy.room.reconnecting}
-            </p>
-          )}
-          {!isClosed && connectionStatus === 'error' && socketError && (
-            <p className={`${styles.status} ${styles.statusAlert}`} role="alert">
-              {socketError}
-            </p>
-          )}
-
-          {snapshot && (
-            <div className={styles.neighbours}>
-              <p className={styles.neighboursLabel}>{copy.member.Plural}</p>
-              <ul aria-label={copy.room.neighboursLabel} className={styles.members}>
-                {snapshot.members.map((member) => (
-                  <li className={styles.member} key={member.userId}>
-                    <span
-                      aria-label={copy.member.status[member.status]}
-                      className={styles.memberMark}
-                      data-status={member.status}
-                      role="img"
-                    />
-                    <span className={styles.memberName}>{member.displayName}</span>{' '}
-                    {snapshot.hostId === member.userId && (
-                      <span className={styles.hostLabel}>{copy.member.hostLabel}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+          {popover === 'invite' && room.isOwner && room.inviteUrl && (
+            <div
+              aria-label={copy.cottage.inviteButton}
+              className={`${styles.popover} ${styles.invitePopover}`}
+              role="dialog"
+            >
+              <DoorKeyPanel inviteUrl={room.inviteUrl} closedAt={room.closedAt} />
             </div>
           )}
-        </section>
-
-        <div className={styles.tools}>
-          {timer && (
-            <TimerPanel
-              timer={timer}
-              serverOffsetMs={clockOffsetMs}
-              isHost={snapshot?.hostId === auth.data?.user.id}
-              pending={pendingTimerAction !== null}
-              notice={timerNotice}
-              onAction={sendTimerAction}
-            />
+          {popover === 'settings' && (
+            <div
+              aria-label={copy.cottage.settingsButton}
+              className={`${styles.popover} ${styles.settingsPopover}`}
+              role="dialog"
+            >
+              {room.isOwner && (
+                <TimerSettingsPanel
+                  roomId={room.id}
+                  focusMin={room.focusMin}
+                  shortBreakMin={room.shortBreakMin}
+                  longBreakMin={room.longBreakMin}
+                />
+              )}
+              <CottageActions
+                roomId={room.id}
+                roomName={room.name}
+                isOwner={room.isOwner}
+                closedAt={room.closedAt}
+              />
+            </div>
           )}
-          {!isClosed && (
-            <ChatPanel
-              messages={messages}
-              ownUserId={auth.data?.user.id}
-              connected={connectionStatus === 'connected'}
-              onSend={sendChatMessage}
-            />
-          )}
-          {room.isOwner && (
-            <TimerSettingsPanel
-              roomId={room.id}
-              focusMin={room.focusMin}
-              shortBreakMin={room.shortBreakMin}
-              longBreakMin={room.longBreakMin}
-            />
-          )}
-          {room.isOwner && room.inviteUrl && (
-            <DoorKeyPanel inviteUrl={room.inviteUrl} closedAt={room.closedAt} />
-          )}
-          <CottageActions
-            roomId={room.id}
-            roomName={room.name}
-            isOwner={room.isOwner}
-            closedAt={room.closedAt}
-          />
         </div>
-      </div>
+      </header>
+
+      {!isClosed && connectionStatus !== 'connected' && (
+        <p
+          className={`${styles.connectionStatus} ${connectionStatus === 'error' ? styles.statusAlert : ''}`}
+          role={connectionStatus === 'error' ? 'alert' : 'status'}
+        >
+          {connectionStatus === 'error' && socketError
+            ? socketError
+            : connectionStatus === 'connecting'
+              ? copy.room.connecting
+              : copy.room.reconnecting}
+        </p>
+      )}
+
+      {isClosed ? (
+        <section aria-labelledby="closed-cottage-title" className={styles.closedCard}>
+          <p className={styles.closedBadge}>{copy.home.closedCottageBadge}</p>
+          <h2 className={styles.closedTitle} id="closed-cottage-title">
+            {copy.home.closedCottageTitle}
+          </h2>
+          <p className={styles.closedDescription}>{copy.home.closedCottageDescription}</p>
+        </section>
+      ) : (
+        <>
+          <div className={styles.stage}>
+            <div className={styles.panelLayer}>
+              <CottagePanel
+                id="neighbours"
+                title={neighbourPanelTitle}
+                icon={Users}
+                state={panelStates.neighbours}
+                mobileActive={mobileOpenPanel === 'neighbours'}
+                onCollapse={() => collapsePanel('neighbours')}
+                onClose={() => closePanel('neighbours')}
+              >
+                <p className={styles.memberCount}>{memberCount}</p>
+                {snapshot ? (
+                  <ul aria-label={copy.room.neighboursLabel} className={styles.members}>
+                    {snapshot.members.map((member) => (
+                      <li className={styles.member} key={member.userId}>
+                        <span aria-hidden="true" className={styles.memberAvatar}>
+                          {member.displayName.trim().slice(0, 1).toLocaleUpperCase() || 'N'}
+                        </span>
+                        <span className={styles.memberIdentity}>
+                          <span className={styles.memberName}>{member.displayName}</span>{' '}
+                          {snapshot.hostId === member.userId && (
+                            <span className={styles.hostLabel}>{copy.member.hostLabel}</span>
+                          )}
+                        </span>
+                        {member.userId === auth.data?.user.id && (
+                          <span className={styles.youLabel}>{copy.cottage.youLabel}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className={styles.memberPending} role="status">
+                    {copy.room.connecting}
+                  </p>
+                )}
+              </CottagePanel>
+
+              {timer && (
+                <CottagePanel
+                  id="timer"
+                  title={copy.cottage.timerPanel}
+                  icon={Clock3}
+                  state={panelStates.timer}
+                  mobileActive={mobileOpenPanel === 'timer'}
+                  onCollapse={() => collapsePanel('timer')}
+                  onClose={() => closePanel('timer')}
+                >
+                  <TimerPanel
+                    timer={timer}
+                    serverOffsetMs={clockOffsetMs}
+                    isHost={snapshot?.hostId === auth.data?.user.id}
+                    pending={pendingTimerAction !== null}
+                    notice={timerNotice}
+                    onAction={sendTimerAction}
+                  />
+                </CottagePanel>
+              )}
+
+              <CottagePanel
+                id="chat"
+                title={copy.cottage.chatPanel}
+                icon={MessageCircle}
+                state={panelStates.chat}
+                mobileActive={mobileOpenPanel === 'chat'}
+                onCollapse={() => collapsePanel('chat')}
+                onClose={() => closePanel('chat')}
+              >
+                <ChatPanel
+                  embedded
+                  messages={messages}
+                  ownUserId={auth.data?.user.id}
+                  connected={connectionStatus === 'connected'}
+                  onSend={sendChatMessage}
+                />
+              </CottagePanel>
+            </div>
+
+            {isMobileLayout && mobileOpenPanel === null && timer && (
+              <MobileTimerChip
+                timer={timer}
+                serverOffsetMs={clockOffsetMs}
+                onClick={() => toggleDockPanel('timer')}
+              />
+            )}
+          </div>
+
+          <nav aria-label={copy.cottage.panelDock} className={styles.dock}>
+            <button
+              aria-label={copy.cottage.openPanel(copy.cottage.timerPanel)}
+              aria-pressed={
+                isMobileLayout ? mobileOpenPanel === 'timer' : panelStates.timer !== 'closed'
+              }
+              className={styles.dockButton}
+              onClick={() => toggleDockPanel('timer')}
+              type="button"
+            >
+              <Clock3 aria-hidden="true" size={17} />
+              <span>{copy.cottage.timerPanel}</span>
+            </button>
+            <button
+              aria-label={copy.cottage.openPanel(copy.cottage.neighboursPanel)}
+              aria-pressed={
+                isMobileLayout
+                  ? mobileOpenPanel === 'neighbours'
+                  : panelStates.neighbours !== 'closed'
+              }
+              className={styles.dockButton}
+              onClick={() => toggleDockPanel('neighbours')}
+              type="button"
+            >
+              <Users aria-hidden="true" size={17} />
+              <span>{copy.cottage.neighboursPanel}</span>
+            </button>
+            <button
+              aria-label={copy.cottage.openPanel(copy.cottage.chatPanel)}
+              aria-pressed={
+                isMobileLayout ? mobileOpenPanel === 'chat' : panelStates.chat !== 'closed'
+              }
+              className={styles.dockButton}
+              onClick={() => toggleDockPanel('chat')}
+              type="button"
+            >
+              <MessageCircle aria-hidden="true" size={17} />
+              <span>{copy.cottage.chatPanel}</span>
+            </button>
+            {fullscreenSupported && (
+              <button
+                aria-label={
+                  fullscreenActive ? copy.cottage.exitFullscreen : copy.cottage.fullscreen
+                }
+                aria-pressed={fullscreenActive}
+                className={styles.dockButton}
+                onClick={() => void toggleFullscreen()}
+                type="button"
+              >
+                {fullscreenActive ? (
+                  <Minimize2 aria-hidden="true" size={17} />
+                ) : (
+                  <Maximize2 aria-hidden="true" size={17} />
+                )}
+                <span>
+                  {fullscreenActive ? copy.cottage.exitFullscreen : copy.cottage.fullscreen}
+                </span>
+              </button>
+            )}
+          </nav>
+        </>
+      )}
     </main>
   );
 }
