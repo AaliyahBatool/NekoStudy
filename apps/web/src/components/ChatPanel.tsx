@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { Send } from 'lucide-react';
 
 import type { ChatMessage } from '@nekostudy/shared';
 import { copy } from '../copy';
@@ -12,6 +13,7 @@ interface ChatPanelProps {
   ownUserId?: string;
   connected: boolean;
   onSend: (text: string) => Promise<ChatSendResult>;
+  embedded?: boolean;
 }
 
 function formatMessageTime(createdAt: string): string {
@@ -20,7 +22,13 @@ function formatMessageTime(createdAt: string): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-export function ChatPanel({ messages, ownUserId, connected, onSend }: ChatPanelProps) {
+export function ChatPanel({
+  messages,
+  ownUserId,
+  connected,
+  onSend,
+  embedded = false,
+}: ChatPanelProps) {
   const [text, setText] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -62,7 +70,10 @@ export function ChatPanel({ messages, ownUserId, connected, onSend }: ChatPanelP
   }
 
   return (
-    <section aria-labelledby="cottage-chat-title" className={styles.panel}>
+    <section
+      aria-labelledby="cottage-chat-title"
+      className={embedded ? `${styles.panel} ${styles.embedded}` : styles.panel}
+    >
       <h2 className={styles.title} id="cottage-chat-title">
         {copy.chat.title}
       </h2>
@@ -86,6 +97,9 @@ export function ChatPanel({ messages, ownUserId, connected, onSend }: ChatPanelP
               key={message.id}
             >
               <div className={styles.messageMeta}>
+                <span aria-hidden="true" className={styles.messageAvatar}>
+                  {message.displayName.trim().slice(0, 1).toLocaleUpperCase() || 'N'}
+                </span>
                 <span className={styles.displayName}>{message.displayName}</span>
                 <time dateTime={message.createdAt}>{formatMessageTime(message.createdAt)}</time>
               </div>
@@ -112,8 +126,12 @@ export function ChatPanel({ messages, ownUserId, connected, onSend }: ChatPanelP
           type="text"
           value={text}
         />
-        <button disabled={!connected || pending || !text.trim()} type="submit">
-          {copy.chat.send}
+        <button
+          aria-label={copy.chat.send}
+          disabled={!connected || pending || !text.trim()}
+          type="submit"
+        >
+          <Send aria-hidden="true" size={16} />
         </button>
       </form>
       {text.length > 450 && (

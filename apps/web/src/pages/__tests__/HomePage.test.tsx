@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, type MemoryRouterProps } from 'react-route
 
 import cardStyles from '../../components/CottageCard.module.css';
 import { copy, text } from '../../copy';
+import { heroGreeting } from '../../lib/hero-greeting';
 import { HomePage } from '../HomePage';
 
 afterEach(() => {
@@ -94,6 +95,7 @@ function createDashboardFetchMock(options: FetchMockOptions = {}) {
     return {
       id: isOldest ? 'owned-cottage' : `owned-cottage-${index + 1}`,
       name: isOldest ? 'My Quiet Cottage' : `Owned Cottage ${index + 1}`,
+      ownerName: 'Mina',
       isOwner: true,
       memberCount: index + 1,
       closedAt: null,
@@ -104,6 +106,7 @@ function createDashboardFetchMock(options: FetchMockOptions = {}) {
   const joinedRooms = Array.from({ length: joinedRoomCount }, (_, index) => ({
     id: index === 0 ? 'joined-cottage' : `joined-cottage-${index + 1}`,
     name: index === 0 ? 'Study Friends Cottage' : `Joined Cottage ${index + 1}`,
+    ownerName: 'Another Neighbour',
     isOwner: false,
     memberCount: 3,
     closedAt: null,
@@ -136,6 +139,7 @@ function createDashboardFetchMock(options: FetchMockOptions = {}) {
           room: {
             id: 'created-cottage',
             name: 'Quiet Study Nook',
+            ownerName: 'Mina',
             isOwner: true,
             memberCount: 1,
             closedAt: null,
@@ -213,6 +217,7 @@ describe('HomePage', () => {
     expect(screen.getByText('Rainy Library')).toBeTruthy();
     expect(screen.getByText(copy.home.sceneCount(scenes.length))).toBeTruthy();
 
+    fireEvent.click(await screen.findByRole('button', { name: copy.navigation.accountMenu }));
     expect(await screen.findByText(session.user.displayName)).toBeTruthy();
     expect(screen.getByText(session.user.email)).toBeTruthy();
     expect(
@@ -223,7 +228,8 @@ describe('HomePage', () => {
     expect(windowViewsLink.getAttribute('href')).toBe('#window-views');
     expect(document.getElementById('window-views')).toBeTruthy();
 
-    expect(screen.getByRole('heading', { name: copy.home.greeting })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Study!' })).toBeTruthy();
+    expect(screen.getByText(heroGreeting())).toBeTruthy();
     expect(
       (await screen.findByRole('link', { name: copy.home.openCottage })).getAttribute('href'),
     ).toBe('/rooms/owned-cottage');
@@ -263,7 +269,8 @@ describe('HomePage', () => {
       </QueryClientProvider>,
     );
 
-    const signOutButton = await screen.findByRole('button', {
+    fireEvent.click(await screen.findByRole('button', { name: copy.navigation.accountMenu }));
+    const signOutButton = await screen.findByRole('menuitem', {
       name: copy.auth.logoutButton,
     });
 

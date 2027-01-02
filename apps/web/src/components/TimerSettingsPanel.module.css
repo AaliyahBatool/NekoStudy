@@ -7,7 +7,7 @@
   background: var(--color-room-glass);
   box-shadow: var(--shadow-room-card);
   color: var(--color-room-text);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(6px);
 }
 
 .panel h2 {

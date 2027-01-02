@@ -104,6 +104,11 @@ const roomSummarySelect = {
   id: true,
   name: true,
   ownerId: true,
+  owner: {
+    select: {
+      displayName: true,
+    },
+  },
   sceneId: true,
   maxMembers: true,
   focusMin: true,

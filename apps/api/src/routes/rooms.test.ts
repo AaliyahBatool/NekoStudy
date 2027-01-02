@@ -16,6 +16,7 @@ type SignupResponse = {
 
 type RoomSummary = {
   id: string;
+  ownerName: string;
   isOwner: boolean;
   memberCount: number;
   scene: {
@@ -422,6 +423,7 @@ describe('Cottage creation concurrency', () => {
     expect(roomResponse.room).toEqual(
       expect.objectContaining({
         id: secondUserRoomId,
+        ownerName: 'Second Cottage Owner',
         isOwner: false,
         memberCount: 2,
       }),

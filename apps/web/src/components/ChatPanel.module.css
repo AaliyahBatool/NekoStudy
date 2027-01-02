@@ -8,7 +8,26 @@
   background: var(--color-room-glass);
   box-shadow: var(--shadow-room-card);
   color: var(--color-room-text);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(6px);
+}
+
+.embedded {
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.embedded .title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .title {
@@ -23,8 +42,8 @@
 
 .messages {
   display: flex;
-  max-height: 20rem;
-  min-height: 7rem;
+  max-height: 8.75rem;
+  min-height: 3.75rem;
   flex-direction: column;
   gap: var(--space-2);
   overflow-y: auto;
@@ -46,15 +65,34 @@
 
 .ownMessage {
   align-self: end;
-  background: var(--color-primary-dark);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.ownMessage .messageMeta,
+.ownMessage .displayName {
+  color: var(--color-on-primary-muted);
 }
 
 .messageMeta {
   display: flex;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: var(--space-1);
   color: var(--color-room-text-muted);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-meta);
+}
+
+.messageAvatar {
+  display: grid;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-room-eyebrow);
+  color: var(--color-cream-light);
+  font-size: 0.625rem;
+  font-weight: 700;
 }
 
 .displayName {
@@ -103,6 +141,10 @@
 }
 
 .form button {
+  display: grid;
+  width: 2.25rem;
+  place-items: center;
+  padding-inline: var(--space-1);
   font-size: var(--font-size-small);
   font-weight: 600;
   cursor: pointer;

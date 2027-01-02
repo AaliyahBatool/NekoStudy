@@ -38,13 +38,19 @@ const updateRoomSchema = z
 const roomIdSchema = z.string().uuid();
 
 function presentRoom<
-  T extends { ownerId: string; inviteCode?: string; _count: { members: number } },
+  T extends {
+    ownerId: string;
+    owner: { displayName: string };
+    inviteCode?: string;
+    _count: { members: number };
+  },
 >(room: T, userId: string) {
-  const { _count, inviteCode, ...data } = room;
+  const { _count, inviteCode, owner, ...data } = room;
   const isOwner = room.ownerId === userId;
 
   return {
     ...data,
+    ownerName: owner.displayName,
     isOwner,
     memberCount: _count.members,
     ...(isOwner && inviteCode
